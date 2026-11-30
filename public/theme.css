@@ -1,0 +1,248 @@
+/*
+ * Shared Windows 98 theme for the notebook desk (reader + explorer).
+ * Bevels, colors and title-bar gradient follow 98.css by Jordan Scales (MIT,
+ * https://github.com/jdan/98.css). Asset credits:
+ * assets/ATTRIBUTION.md.
+ *
+ * Contract: pixel font for chrome (labels, buttons, title bars); a readable
+ * sans-serif for document text (.prose). Wallpaper on <body>.
+ */
+
+@font-face {
+  font-family: "Pixelated MS Sans Serif";
+  src: url("assets/fonts/ms_sans_serif.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Pixelated MS Sans Serif";
+  src: url("assets/fonts/ms_sans_serif_bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --text-color: #222;
+  --surface: #c0c0c0;
+  --button-highlight: #fff;
+  --button-face: #dfdfdf;
+  --button-shadow: #808080;
+  --window-frame: #0a0a0a;
+  --dialog-blue: #000080;
+  --dialog-blue-light: #1084d0;
+  --link-blue: #0000ee;
+  --select-bg: #000080;
+  --select-fg: #fff;
+  --font-chrome: "Pixelated MS Sans Serif", Arial, sans-serif;
+  --font-body: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --border-raised: inset -1px -1px var(--window-frame), inset 1px 1px var(--button-highlight),
+    inset -2px -2px var(--button-shadow), inset 2px 2px var(--button-face);
+  --border-sunken: inset -1px -1px var(--button-highlight), inset 1px 1px var(--button-shadow),
+    inset -2px -2px var(--button-face), inset 2px 2px var(--window-frame);
+  --border-window: inset -1px -1px var(--window-frame), inset 1px 1px var(--button-face),
+    inset -2px -2px var(--button-shadow), inset 2px 2px var(--button-highlight);
+  --border-status: inset -1px -1px var(--button-face), inset 1px 1px var(--button-shadow);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  color: var(--text-color);
+  font-family: var(--font-chrome);
+  font-size: 11px;
+  /* Fallback echoes the photo (sky over grass) if the wallpaper fails to load. */
+  background-color: #5d7fa3;
+  background-image: url("assets/wallpaper/background-2200.jpg"),
+    linear-gradient(180deg, #45699a 0%, #8ea9c6 58%, #6d8f58 70%, #557a42 100%);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.icon {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+  flex: none;
+}
+
+/* Window */
+.window {
+  background: var(--surface);
+  box-shadow: var(--border-window);
+  padding: 3px;
+}
+
+.title-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 18px;
+  padding: 2px 3px;
+  background: linear-gradient(90deg, var(--dialog-blue), var(--dialog-blue-light));
+  color: #fff;
+}
+
+.title-bar-text {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.window-body {
+  margin: 6px;
+}
+
+/* Controls */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 23px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: var(--border-raised);
+  color: var(--text-color);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:active,
+button[aria-pressed="true"],
+button[aria-expanded="true"],
+.button:active {
+  box-shadow: var(--border-sunken);
+}
+
+button:focus-visible,
+.button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -4px;
+}
+
+button:disabled {
+  color: var(--button-shadow);
+  text-shadow: 1px 1px 0 var(--button-highlight);
+  cursor: default;
+}
+
+input[type="search"],
+input[type="text"],
+input[type="number"],
+select {
+  min-height: 23px;
+  padding: 3px 4px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: var(--border-sunken);
+  color: var(--text-color);
+  font: inherit;
+}
+
+select {
+  appearance: none;
+  padding-right: 20px;
+  background-image: linear-gradient(45deg, transparent 50%, #000 50%),
+    linear-gradient(135deg, #000 50%, transparent 50%);
+  background-position: right 10px top 50%, right 6px top 50%;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+}
+
+.field {
+  background: #fff;
+  box-shadow: var(--border-sunken);
+}
+
+fieldset {
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  box-shadow: inset -1px -1px #fff, inset 1px 1px var(--button-shadow), inset -2px -2px var(--button-shadow),
+    inset 2px 2px #fff;
+}
+
+legend {
+  padding: 0 3px;
+  background: var(--surface);
+}
+
+a {
+  color: var(--link-blue);
+}
+
+/* Status bar */
+.status-bar {
+  display: flex;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.status-bar-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 4px;
+  box-shadow: var(--border-status);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Readable document text */
+.prose {
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+@media (pointer: coarse) {
+  input[type="search"],
+  input[type="text"],
+  input[type="number"],
+  select {
+    font-size: 16px;
+  }
+
+  button,
+  .button {
+    min-height: 32px;
+  }
+}

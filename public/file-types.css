@@ -1,0 +1,213 @@
+/* File types key. Builds on /theme.css (window, title bar, field, status bar). */
+
+.ft-body {
+  padding: 16px;
+}
+
+.ft-window {
+  width: min(760px, 100%);
+  margin: 0 auto;
+}
+
+.ft-titlebar h1 {
+  margin: 0;
+  font-size: 11px;
+}
+
+.ft-toolbar {
+  display: flex;
+  gap: 4px;
+  padding: 5px 3px 4px;
+  border-bottom: 1px solid var(--button-shadow);
+  box-shadow: 0 1px var(--button-highlight);
+}
+
+.ft-content h2 {
+  margin: 12px 0 6px;
+  font-size: 11px;
+}
+
+.ft-content section:first-child h2 {
+  margin-top: 4px;
+}
+
+.ft-query-label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+#ft-query {
+  width: min(320px, 100%);
+}
+
+.ft-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  font-family: var(--font-body);
+  font-size: 13px;
+}
+
+.ft-result p {
+  margin: 0;
+}
+
+.ft-result-label {
+  font-weight: 700;
+}
+
+.ft-unknown {
+  color: #a00000;
+}
+
+.ft-hint,
+.ft-none,
+.ft-kind-note {
+  color: #444;
+}
+
+/* Icons: native pixel art at 1x and 2x, never smoothed. */
+.file-icon {
+  flex: none;
+  image-rendering: pixelated;
+}
+
+.ft-icon16 {
+  width: 16px;
+  height: 16px;
+}
+
+.ft-icon32 {
+  width: 32px;
+  height: 32px;
+}
+
+.ft-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ft-kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 4px 12px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  font-family: var(--font-body);
+  font-size: 13px;
+}
+
+.ft-kind {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+}
+
+.ft-kind .ft-icons {
+  grid-row: span 2;
+}
+
+.ft-kind-label {
+  font-weight: 700;
+}
+
+.ft-kind-label:last-child {
+  grid-row: span 2;
+}
+
+.ft-kind-note {
+  font-size: 12px;
+}
+
+.ft-table-wrap {
+  overflow-x: auto;
+}
+
+.ft-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-body);
+  font-size: 13px;
+}
+
+.ft-table thead th {
+  position: sticky;
+  top: 0;
+  padding: 3px 8px;
+  background: var(--surface);
+  box-shadow: inset -1px -1px var(--button-shadow), inset 1px 1px var(--button-highlight);
+  font-family: var(--font-chrome);
+  font-size: 11px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.ft-table td,
+.ft-table tbody th {
+  padding: 4px 8px;
+  border-bottom: 1px solid #e4e4e4;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.ft-col-icon {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.ft-col-ext code {
+  display: inline-block;
+  margin: 1px 6px 1px 0;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.ft-status-note {
+  flex: 0 1 auto;
+}
+
+/* Inside a desk tab the shell supplies the frame and title. */
+.desk-embedded .ft-body {
+  padding: 0;
+  background: var(--surface);
+}
+
+.desk-embedded .ft-window {
+  width: 100%;
+  min-height: 100dvh;
+  box-shadow: none;
+}
+
+.desk-embedded .ft-titlebar {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .ft-body {
+    padding: 6px;
+  }
+
+  .ft-toolbar .button {
+    flex: 1 1 auto;
+    min-height: 32px;
+  }
+
+  #ft-query {
+    width: 100%;
+  }
+
+  .ft-kinds {
+    grid-template-columns: 1fr;
+  }
+
+  .ft-status-note {
+    display: none;
+  }
+}

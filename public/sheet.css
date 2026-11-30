@@ -1,0 +1,209 @@
+/* In-place table calculator (sheet.js). Self-contained: every theme variable
+   has a fallback so the file can be appended to a saved offline page. */
+
+.sheet {
+  margin: 6px 0 12px;
+  min-width: 0;
+  max-width: 100%;
+  font-family: var(--font-chrome, Arial, sans-serif);
+  font-size: 11px;
+  color: var(--text-color, #222);
+}
+
+.sheet button {
+  min-height: 23px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface, #c0c0c0);
+  box-shadow: var(--border-raised, inset -1px -1px #0a0a0a, inset 1px 1px #fff,
+    inset -2px -2px #808080, inset 2px 2px #dfdfdf);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sheet button[aria-expanded="true"],
+.sheet button:active {
+  box-shadow: var(--border-sunken, inset -1px -1px #fff, inset 1px 1px #808080,
+    inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a);
+}
+
+.sheet button:disabled {
+  color: #808080;
+  text-shadow: 1px 1px 0 #fff;
+  cursor: default;
+}
+
+.sheet button:focus-visible,
+.sheet-input:focus-visible,
+.sheet-scroll:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -4px;
+}
+
+.sheet-editor {
+  margin-top: 6px;
+  padding: 8px;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--surface, #c0c0c0);
+  box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #808080, inset 2px 2px #fff;
+}
+
+.sheet-editor[hidden] {
+  display: none;
+}
+
+.sheet-note {
+  margin: 0 0 6px;
+  padding: 4px 6px;
+  background: #ffffe1;
+  border: 1px solid #808080;
+  line-height: 1.4;
+}
+
+/* Only the table scrolls sideways; the page never does. */
+.sheet-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  background: #fff;
+  box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+  padding: 2px;
+}
+
+.sheet-table {
+  border-collapse: collapse;
+  font-family: var(--font-body, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
+  font-size: 13px;
+}
+
+/* Scoped strongly enough to override host table rules (e.g. a reader's
+   min-width on every th/td). */
+.sheet .sheet-table th,
+.sheet .sheet-table td {
+  min-width: 0;
+  max-width: none;
+  width: auto;
+  border: 1px solid #c8c8c8;
+  padding: 3px 6px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.sheet .sheet-table td {
+  min-width: 72px;
+  max-width: 260px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.sheet .sheet-row,
+.sheet .sheet-corner {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.sheet-col,
+.sheet-row,
+.sheet-corner {
+  background: #e4e4e4;
+  color: #555;
+  font-family: var(--font-chrome, Arial, sans-serif);
+  font-size: 11px;
+  font-weight: 400;
+  text-align: center;
+}
+
+.sheet-table .sheet-col,
+.sheet-table .sheet-row {
+  text-align: center;
+}
+
+.sheet-number,
+.sheet-formula {
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet .sheet-input {
+  width: 8ch;
+  min-width: 64px;
+  min-height: 23px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+  color: inherit;
+  font: inherit;
+}
+
+.sheet .sheet-input.sheet-edited {
+  background: #fff7c2;
+}
+
+.sheet .sheet-input[aria-invalid="true"] {
+  background: #ffe4e4;
+  outline: 1px solid #c00000;
+  outline-offset: -1px;
+}
+
+.sheet-result {
+  display: block;
+  font-weight: 700;
+  color: #000080;
+}
+
+.sheet-result.sheet-error {
+  color: #a00000;
+}
+
+/* Negative values stay numerically exact; the tint makes the sign visible. */
+.sheet-result.sheet-negative {
+  margin: -2px -4px;
+  padding: 2px 4px;
+  background: #ffe8cc;
+  color: #6b3000;
+}
+
+.sheet-sign-note {
+  margin: 6px 0 0;
+  padding: 3px 6px;
+  border-left: 4px solid #ffb366;
+  background: #fff;
+}
+
+.sheet-sign-note[hidden] {
+  display: none;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.sheet-problems {
+  margin: 6px 0 0;
+  padding: 4px 8px 4px 22px;
+  background: #fff;
+  color: #a00000;
+  line-height: 1.5;
+}
+
+.sheet-problems[hidden] {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .sheet button {
+    min-height: 32px;
+  }
+
+  .sheet .sheet-input {
+    min-height: 32px;
+    font-size: 16px;
+  }
+}

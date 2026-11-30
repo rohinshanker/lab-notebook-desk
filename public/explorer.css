@@ -1,0 +1,510 @@
+/* Notebook Explorer. Reads the shared variables, fonts and wallpaper from
+   /theme.css; every value falls back so the page stays usable without it. */
+
+.ex-body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 24px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background-color: #008080;
+  color: var(--text-color, #222);
+  font-family: var(--font-chrome, Arial, sans-serif);
+  font-size: 11px;
+}
+
+.ex-body *,
+.ex-body *::before,
+.ex-body *::after {
+  box-sizing: border-box;
+}
+
+.ex-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- Window chrome ---- */
+
+.ex-window {
+  width: min(1100px, 100%);
+  height: calc(100vh - 48px);
+  height: calc(100dvh - 48px);
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+  padding: 3px;
+  background: var(--surface, #c0c0c0);
+  box-shadow: var(--border-window, inset -1px -1px #0a0a0a, inset 1px 1px #dfdfdf,
+    inset -2px -2px #808080, inset 2px 2px #fff);
+}
+
+.ex-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 18px;
+  padding: 2px 3px;
+  background: linear-gradient(90deg, var(--dialog-blue, #000080), var(--dialog-blue-light, #1084d0));
+  color: #fff;
+}
+
+.ex-titlebar h1 {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-title-icon,
+.ex-button-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+
+.ex-titlebar-close {
+  flex: none;
+  width: 16px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--surface, #c0c0c0);
+  color: #000;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  box-shadow: var(--border-raised, inset -1px -1px #0a0a0a, inset 1px 1px #fff,
+    inset -2px -2px #808080, inset 2px 2px #dfdfdf);
+}
+
+/* ---- Buttons ---- */
+
+.ex-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 23px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface, #c0c0c0);
+  color: var(--text-color, #222);
+  font: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--border-raised, inset -1px -1px #0a0a0a, inset 1px 1px #fff,
+    inset -2px -2px #808080, inset 2px 2px #dfdfdf);
+}
+
+.ex-button:active:not(:disabled) {
+  box-shadow: var(--border-sunken, inset -1px -1px #fff, inset 1px 1px #808080,
+    inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a);
+}
+
+.ex-button:disabled {
+  color: var(--button-shadow, #808080);
+  text-shadow: 1px 1px 0 var(--button-highlight, #fff);
+  cursor: default;
+}
+
+.ex-button-default {
+  outline: 1px solid #000;
+  outline-offset: -1px;
+}
+
+.ex-body a:focus-visible,
+.ex-button:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -4px;
+}
+
+.ex-titlebar-close:focus-visible {
+  outline-offset: -3px;
+}
+
+/* ---- Toolbar and address bar ---- */
+
+.ex-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px 3px 4px;
+  border-bottom: 1px solid var(--button-shadow, #808080);
+  box-shadow: 0 1px var(--button-highlight, #fff);
+}
+
+.ex-address {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 3px;
+}
+
+.ex-address-label {
+  flex: none;
+}
+
+.ex-crumbs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 23px;
+  margin: 0;
+  padding: 3px 6px;
+  list-style: none;
+  background: #fff;
+  box-shadow: var(--border-sunken, inset -1px -1px #fff, inset 1px 1px #808080,
+    inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a);
+}
+
+.ex-crumbs li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ex-crumbs li + li::before {
+  content: "\\";
+  padding: 0 6px;
+  color: var(--button-shadow, #808080);
+}
+
+.ex-crumbs a {
+  color: var(--link-blue, #0000ee);
+}
+
+.ex-crumb-current {
+  font-weight: 700;
+}
+
+/* ---- Panes ---- */
+
+.ex-panes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+  gap: 6px;
+  padding: 0 3px 4px;
+}
+
+.ex-list-pane,
+.ex-preview {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 2px;
+  background: #fff;
+  box-shadow: var(--border-sunken, inset -1px -1px #fff, inset 1px 1px #808080,
+    inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a);
+}
+
+.ex-columns,
+.ex-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 84px;
+  gap: 8px;
+  align-items: center;
+}
+
+.ex-columns {
+  padding: 3px 8px;
+  background: var(--surface, #c0c0c0);
+  box-shadow: inset -1px -1px var(--button-shadow, #808080), inset 1px 1px var(--button-highlight, #fff);
+}
+
+.ex-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 2px 0;
+  overflow-y: auto;
+  list-style: none;
+  font-family: var(--font-body, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
+  font-size: 13px;
+}
+
+.ex-list:empty {
+  flex: none;
+}
+
+.ex-list:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -3px;
+}
+
+.ex-entry {
+  min-height: 28px;
+  padding: 3px 8px;
+  cursor: default;
+  user-select: none;
+}
+
+.ex-entry-folder {
+  cursor: pointer;
+}
+
+.ex-entry:hover {
+  background: #e8e8f4;
+}
+
+.ex-entry[aria-selected="true"] {
+  background: var(--select-bg, #000080);
+  color: var(--select-fg, #fff);
+}
+
+.ex-list:focus .ex-entry[aria-selected="true"] {
+  outline: 1px dotted #ff0;
+  outline-offset: -2px;
+}
+
+.ex-entry-name {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ex-entry-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-entry-count {
+  flex: none;
+  color: #555;
+  font-size: 12px;
+}
+
+.ex-entry[aria-selected="true"] .ex-entry-count {
+  color: inherit;
+}
+
+.ex-entry-kind,
+.ex-entry-updated {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-message {
+  margin: 0;
+  padding: 12px;
+  font-family: var(--font-body, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
+  font-size: 13px;
+}
+
+/* ---- Icons: native pixel art from file-icons.js, never smoothed ---- */
+
+.ex-icon,
+.ex-preview-icon {
+  flex: none;
+  image-rendering: pixelated;
+}
+
+.ex-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.ex-preview-icon {
+  width: 32px;
+  height: 32px;
+}
+
+/* ---- Preview ---- */
+
+.ex-preview {
+  padding: 10px 14px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  font-family: var(--font-body, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ex-preview h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.ex-preview-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ex-preview-heading > span {
+  min-width: 0;
+}
+
+.ex-hint {
+  margin: 0;
+  color: #444;
+}
+
+.ex-error {
+  margin: 0;
+  color: #a00000;
+}
+
+.ex-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 3px 10px;
+  margin: 0 0 10px;
+}
+
+.ex-facts dt {
+  color: #444;
+}
+
+.ex-facts dd {
+  margin: 0;
+}
+
+.ex-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  font-family: var(--font-chrome, Arial, sans-serif);
+  font-size: 11px;
+}
+
+.ex-excerpt {
+  padding: 8px 2px 0;
+  border-top: 1px solid var(--button-shadow, #808080);
+}
+
+.ex-excerpt h3 {
+  margin: 8px 0 4px;
+  font-size: 13px;
+}
+
+.ex-excerpt h3:first-child {
+  margin-top: 0;
+}
+
+.ex-excerpt p {
+  margin: 0 0 4px;
+  white-space: pre-wrap;
+}
+
+.ex-excerpt .ex-more {
+  margin-top: 8px;
+  color: #444;
+  font-style: italic;
+}
+
+/* ---- Status bar ---- */
+
+.ex-statusbar {
+  display: flex;
+  gap: 2px;
+  padding: 0 3px;
+}
+
+.ex-statusbar > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: var(--border-status, inset -1px -1px #dfdfdf, inset 1px 1px #808080);
+}
+
+.ex-statusbar > span:last-child {
+  flex: 0 1 auto;
+}
+
+/* ---- Phones: wallpaper margin stays, panes stack, page scrolls ---- */
+
+@media (max-width: 760px) {
+  .ex-body {
+    padding: 8px;
+  }
+
+  .ex-window {
+    height: auto;
+    min-height: calc(100vh - 16px);
+    min-height: calc(100dvh - 16px);
+  }
+
+  .ex-panes {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(240px, 52vh) auto;
+  }
+
+  .ex-preview {
+    min-height: 70vh;
+    overflow: visible;
+  }
+
+  .ex-columns,
+  .ex-entry {
+    grid-template-columns: minmax(0, 1fr) 64px;
+  }
+
+  .ex-col-updated {
+    display: none;
+  }
+
+  /* History buttons share the first row; File types and Reader take the second. */
+  .ex-toolbar .ex-button {
+    flex: 1 1 20%;
+    min-width: 0;
+    min-height: 32px;
+    padding: 0 4px;
+  }
+
+  .ex-toolbar a.ex-button {
+    flex-basis: 40%;
+  }
+
+  .ex-entry {
+    min-height: 40px;
+  }
+
+  .ex-entry-name {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .ex-entry-label {
+    flex: 1 1 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ex-entry-count {
+    flex-basis: 100%;
+    padding-left: 22px;
+  }
+
+  .ex-statusbar > span:last-child {
+    display: none;
+  }
+}

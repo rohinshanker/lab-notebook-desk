@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <title>File types · Explorer</title>
+    <link rel="icon" href="/assets/icons/search_file.ico" />
+    <link rel="stylesheet" href="/theme.css" />
+    <link rel="stylesheet" href="/file-types.css" />
+    <link rel="stylesheet" href="/embed.css" />
+    <script src="/embed.js"></script>
+    <script type="module" src="/file-types.js"></script>
+  </head>
+  <body class="ft-body">
+    <main class="window ft-window" aria-labelledby="ft-title">
+      <div class="title-bar ft-titlebar">
+        <img class="icon" src="/assets/icons/search_file.ico" alt="" width="16" height="16" />
+        <h1 class="title-bar-text" id="ft-title">File types</h1>
+      </div>
+      <nav class="ft-toolbar" aria-label="File types">
+        <a class="button" id="ft-back" href="/explorer.html"><img class="icon" src="/assets/icons/directory_explorer.ico" alt="" width="16" height="16" />Back to Explorer</a>
+      </nav>
+      <div class="window-body ft-content">
+        <section class="ft-lookup" aria-labelledby="ft-lookup-title">
+          <h2 id="ft-lookup-title">Look up an extension</h2>
+          <label class="ft-query-label" for="ft-query">Extension or file name</label>
+          <input type="search" id="ft-query" placeholder=".fastq.gz" autocomplete="off" spellcheck="false" aria-describedby="ft-result" />
+          <div class="ft-result field" id="ft-result" role="status" aria-live="polite"></div>
+        </section>
+        <section aria-labelledby="ft-kinds-title">
+          <h2 id="ft-kinds-title">Notebook kinds</h2>
+          <ul class="ft-kinds field" id="ft-kinds"></ul>
+        </section>
+        <section aria-labelledby="ft-types-title">
+          <h2 id="ft-types-title">Icons and extensions</h2>
+          <div class="ft-table-wrap field">
+            <table class="ft-table">
+              <thead>
+                <tr><th scope="col"><span class="visually-hidden">Icon</span></th><th scope="col">Type</th><th scope="col">Extensions</th></tr>
+              </thead>
+              <tbody id="ft-types"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+      <footer class="status-bar">
+        <p class="status-bar-field" id="ft-count">Loading…</p>
+        <p class="status-bar-field ft-status-note">Icons load from this desk</p>
+      </footer>
+    </main>
+  </body>
+</html>

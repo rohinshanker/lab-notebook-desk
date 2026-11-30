@@ -1,0 +1,527 @@
+// Notebook Desk: a tab shell around the desk's own pages. Each tab is a
+// same-origin iframe, so switching tabs keeps every page's live state.
+//
+// Host routes (location.hash of index.html):
+//   "" or #files -> Explorer (pinned first tab, the default)
+//   #doc/<id>    -> a reader tab for that record
+//   #reader      -> a reader tab on the library's first document
+//   #cycler      -> the thermal cycler tab
+// The open tabs persist in sessionStorage, so a refresh restores them and a
+// new browser session starts with Explorer alone. Pages inside tabs reach the
+// shell through embed.js and window.deskShell.
+
+import { iconImage } from "./file-types.js";
+
+export const PAGES = { explorer: "explorer.html", reader: "reader.html", cycler: "cycler.html" };
+import { workspaceStorageKey } from "./workspace-storage.js";
+
+export const STORAGE_KEY = workspaceStorageKey("notebook-desk:tabs");
+export const LIBRARY_URL = "api/library";
+const LABELS = { explorer: "Explorer", reader: "Notebook Reader", cycler: "Thermal Cycler" };
+const ICONS = {
+  explorer: "assets/icons/directory_explorer.ico",
+  reader: "assets/icons/notepad.ico",
+  cycler: "assets/icons/calculator.ico",
+};
+const READER_TITLE_SUFFIX = / - Notebook Reader$/;
+const MAX_RESULTS = 50;
+
+// ---------------------------------------------------------------- routes
+
+/** Decodes "#doc/<id>"; returns null when the hash is not a readable doc route. */
+export function docId(hash) {
+  if (!hash.startsWith("#doc/") || hash.length <= 5) return null;
+  try {
+    return decodeURIComponent(hash.slice(5));
+  } catch {
+    return null;
+  }
+}
+
+export function docUrl(id) {
+  return `${PAGES.reader}#doc/${encodeURIComponent(id)}`;
+}
+
+/**
+ * Maps a URL to the tab that should show it, or null when it is not a desk
+ * page. Result: {kind, url, id, shell}; `url` is relative to the shell's
+ * directory (null keeps the tab's current page), `id` is the reader record,
+ * and `shell` marks a link to the shell page itself.
+ */
+export function routeFor(href, base) {
+  let url;
+  try {
+    url = new URL(href, base);
+  } catch {
+    return null;
+  }
+  const home = new URL(".", base);
+  if (url.origin !== home.origin || !url.pathname.startsWith(home.pathname)) return null;
+  const name = url.pathname.slice(home.pathname.length);
+  const id = docId(url.hash);
+  if (name === "" || name === "index.html") {
+    if (id !== null) return { kind: "reader", url: docUrl(id), id, shell: true };
+    if (url.hash === "#reader") return { kind: "reader", url: PAGES.reader, id: null, shell: true };
+    if (url.hash === "#cycler") return { kind: "cycler", url: PAGES.cycler, id: null, shell: true };
+    return { kind: "explorer", url: null, id: null, shell: true };
+  }
+  const rest = url.search + url.hash;
+  if (name === PAGES.explorer) return { kind: "explorer", url: url.search ? name + url.search : null, id: null, shell: false };
+  if (name === PAGES.reader) return { kind: "reader", url: name + rest, id, shell: false };
+  if (name === PAGES.cycler) return { kind: "cycler", url: name + rest, id: null, shell: false };
+  return null;
+}
+
+/** The shell hash that reopens a tab of `kind` showing record `id`. */
+export function hashFor(kind, id) {
+  if (kind === "reader") return id === null ? "#reader" : `#doc/${encodeURIComponent(id)}`;
+  return kind === "cycler" ? "#cycler" : "";
+}
+
+/** Tab label from a reader page title ("<doc> - Notebook Reader"). */
+export function readerLabel(title) {
+  return (title || "").replace(READER_TITLE_SUFFIX, "").trim() || LABELS.reader;
+}
+
+/** Parses saved tabs [{kind, url, label, docKind?}], keeping Explorer first and dropping anything invalid. */
+export function restoreTabs(raw, base) {
+  let saved = [];
+  try {
+    saved = JSON.parse(raw || "[]");
+  } catch {
+    saved = [];
+  }
+  const tabs = [{ kind: "explorer", url: PAGES.explorer }];
+  if (!Array.isArray(saved)) return tabs;
+  for (const entry of saved) {
+    const route = entry && typeof entry.url === "string" ? routeFor(entry.url, base) : null;
+    if (!route || route.shell || route.kind !== entry.kind) continue;
+    if (route.kind === "explorer") tabs[0].url = route.url || PAGES.explorer;
+    else if (route.kind !== "cycler" || !tabs.some((tab) => tab.kind === "cycler")) {
+      const tab = { kind: route.kind, url: route.url, label: typeof entry.label === "string" ? entry.label : "" };
+      if (route.kind === "reader" && typeof entry.docKind === "string" && entry.docKind) tab.docKind = entry.docKind;
+      tabs.push(tab);
+    }
+  }
+  return tabs;
+}
+
+/** Library headers for the launcher: featured documents first, then the index, deduplicated. */
+export function libraryHeaders(body) {
+  const seen = new Set();
+  const headers = [];
+  for (const item of [...(body?.documents || []), ...(body?.index || [])]) {
+    if (!item || typeof item.id !== "string" || seen.has(item.id)) continue;
+    seen.add(item.id);
+    headers.push({ id: item.id, title: typeof item.title === "string" && item.title ? item.title : item.id, kind: item.kind || "" });
+  }
+  return { featured: (body?.documents || []).length, headers };
+}
+
+/** Title substring or exact record ID, like `desk.py find`. */
+export function findDocuments(headers, term, limit = MAX_RESULTS) {
+  const query = term.trim().toLowerCase();
+  if (!query) return [];
+  return headers.filter((h) => h.title.toLowerCase().includes(query) || h.id.toLowerCase() === query).slice(0, limit);
+}
+
+// ---------------------------------------------------------------- shell
+
+export function createDesk(root = document, { storage = sessionStorage, fetchImpl = fetch.bind(globalThis) } = {}) {
+  const $ = (id) => root.getElementById(id);
+  const ui = {
+    tablist: $("desk-tabs"),
+    panels: $("desk-panels"),
+    add: $("desk-new"),
+    launcher: $("desk-launcher"),
+    launcherClose: $("desk-launcher-close"),
+    find: $("desk-find"),
+    findStatus: $("desk-find-status"),
+    results: $("desk-results"),
+    newReader: $("desk-new-reader"),
+    newCycler: $("desk-new-cycler"),
+  };
+  const tabs = [];
+  let active = null;
+  let serial = 0;
+  let library = null;
+
+  function el(tag, props = {}, ...children) {
+    const node = root.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (key === "text") node.textContent = value;
+      else if (key in node && !key.includes("-")) node[key] = value;
+      else node.setAttribute(key, value);
+    }
+    node.append(...children);
+    return node;
+  }
+
+  // ---- tab state
+
+  /** Current page of a tab, relative to the shell, read live from its frame when loaded. */
+  function currentUrl(tab) {
+    if (!tab.loaded) return tab.url;
+    try {
+      const route = routeFor(tab.frame.contentWindow.location.href, location.href);
+      if (route && route.kind === tab.kind && !route.shell) return route.url || PAGES.explorer;
+    } catch {
+      // A blocked or failed load (an error page) keeps the tab's last desk page.
+    }
+    return tab.url;
+  }
+
+  function currentId(tab) {
+    return tab.kind === "reader" ? routeFor(currentUrl(tab), location.href)?.id ?? null : null;
+  }
+
+  function save() {
+    for (const tab of tabs) tab.url = currentUrl(tab);
+    try {
+      storage.setItem(STORAGE_KEY, JSON.stringify(tabs.map(({ kind, url, label, docKind }) => ({ kind, url, label, ...(docKind ? { docKind } : {}) }))));
+    } catch {
+      // Storage may be full or disabled; tabs then last for this page only.
+    }
+  }
+
+  function labelOf(tab) {
+    if (tab.kind !== "reader") return LABELS[tab.kind];
+    try {
+      if (tab.loaded) return readerLabel(tab.frame.contentDocument.title);
+    } catch {
+      // Fall through to the stored label.
+    }
+    return tab.label;
+  }
+
+  /** Kind of the record a reader tab shows ("Note", "Protocol", …), read from its page. */
+  function docKindOf(tab) {
+    if (tab.kind !== "reader") return "";
+    try {
+      if (tab.loaded) {
+        // Only a page titled "<doc> - Notebook Reader" is showing a record.
+        const page = tab.frame.contentDocument;
+        return READER_TITLE_SUFFIX.test(page.title) ? page.getElementById("doc")?.dataset.kind || "" : "";
+      }
+    } catch {
+      // Fall through to the stored kind.
+    }
+    return tab.docKind || "";
+  }
+
+  /** A reader tab shows its record's file-type icon; other tabs keep their app icon. */
+  function tabIcon(tab) {
+    if (tab.kind !== "reader" || !tab.docKind) return el("img", { className: "icon", src: ICONS[tab.kind], alt: "" });
+    return iconImage(root, { name: tab.label, kind: tab.docKind, type: "document" }, { className: "icon" });
+  }
+
+  /** Refreshes a tab's label, and the shell title and hash when it is active. */
+  function sync(tab) {
+    tab.label = labelOf(tab);
+    const docKind = docKindOf(tab);
+    if (docKind !== (tab.docKind || "")) {
+      tab.docKind = docKind;
+      const icon = tabIcon(tab);
+      tab.icon.replaceWith(icon);
+      tab.icon = icon;
+    }
+    tab.text.textContent = tab.label;
+    tab.button.title = tab.label;
+    tab.frame.title = tab.label;
+    if (tab.close) tab.close.setAttribute("aria-label", `Close ${tab.label}`);
+    if (tab === active) {
+      root.title = `${tab.label} · Notebook Desk`;
+      const hash = hashFor(tab.kind, currentId(tab));
+      if (hash !== location.hash) history.replaceState(history.state, "", location.pathname + location.search + hash);
+    }
+    save();
+  }
+
+  function load(tab) {
+    if (!tab.frame.getAttribute("src")) tab.frame.src = tab.url;
+  }
+
+  function onFrameLoad(tab) {
+    if (!tab.frame.getAttribute("src")) return; // the initial about:blank
+    tab.loaded = true;
+    try {
+      const win = tab.frame.contentWindow;
+      const landed = routeFor(win.location.href, location.href);
+      if (landed && landed.shell) {
+        // A page navigated its tab to the shell itself: open that route as a tab instead.
+        win.location.replace(tab.url);
+        openRoute(landed);
+        return;
+      }
+      const watch = () => sync(tab);
+      new MutationObserver(watch).observe(win.document.head, { subtree: true, childList: true, characterData: true });
+      win.addEventListener("hashchange", watch);
+      win.addEventListener("popstate", () => {
+        // Browser Back/Forward moved this page's history: show the page that moved.
+        if (tab !== active) activate(tab, false);
+      });
+    } catch {
+      // An error page (e.g. a navigation the shell's CSP blocked); nothing to observe.
+    }
+    sync(tab);
+  }
+
+  function addTab(kind, url, { show = true, label = "", docKind = "" } = {}) {
+    serial += 1;
+    const tabId = `desk-tab-${serial}`;
+    const panelId = `desk-panel-${serial}`;
+    const tab = { kind, url, label: label || LABELS[kind], docKind, loaded: false };
+    tab.text = el("span", { className: "desk-tab-label", text: tab.label });
+    tab.icon = tabIcon(tab);
+    tab.button = el(
+      "button",
+      { type: "button", role: "tab", id: tabId, className: "desk-tab-button", "aria-selected": "false", "aria-controls": panelId, tabIndex: -1 },
+      tab.icon,
+      tab.text,
+    );
+    tab.item = el("div", { className: `desk-tab desk-tab-${kind}`, role: "presentation" }, tab.button);
+    if (kind !== "explorer") {
+      tab.button.setAttribute("aria-keyshortcuts", "Delete");
+      tab.close = el("button", { type: "button", className: "desk-tab-close", tabIndex: -1, title: "Close tab (Delete)" });
+      tab.close.addEventListener("click", () => closeTab(tab));
+      tab.item.append(tab.close);
+    } else {
+      tab.item.classList.add("desk-tab-pinned");
+    }
+    tab.frame = el("iframe", { className: "desk-frame", title: tab.label, "data-desk-frame": kind });
+    tab.frame.addEventListener("load", () => onFrameLoad(tab));
+    tab.panel = el("section", { className: "desk-panel", role: "tabpanel", id: panelId, "aria-labelledby": tabId, inert: true }, tab.frame);
+    tab.button.addEventListener("click", () => activate(tab, true));
+    tab.item.addEventListener("auxclick", (event) => {
+      if (event.button === 1 && tab.close) {
+        event.preventDefault();
+        closeTab(tab);
+      }
+    });
+    ui.tablist.append(tab.item);
+    ui.panels.append(tab.panel);
+    tabs.push(tab);
+    if (show) load(tab);
+    return tab;
+  }
+
+  function activate(tab, focus) {
+    if (active !== tab) {
+      if (active) {
+        active.button.setAttribute("aria-selected", "false");
+        active.button.tabIndex = -1;
+        active.panel.inert = true;
+      }
+      active = tab;
+      tab.button.setAttribute("aria-selected", "true");
+      tab.button.tabIndex = 0;
+      tab.panel.inert = false;
+      load(tab);
+      tab.item.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    if (focus) tab.button.focus();
+    sync(tab);
+  }
+
+  function closeTab(tab) {
+    const index = tabs.indexOf(tab);
+    tabs.splice(index, 1);
+    tab.item.remove();
+    tab.panel.remove();
+    if (tab === active) {
+      active = null;
+      activate(tabs[Math.min(index, tabs.length - 1)], true);
+    } else {
+      save();
+    }
+  }
+
+  /** Shows a route: Explorer and the cycler are single tabs; a record already open is reused. */
+  function openRoute(route, { source = null, background = false } = {}) {
+    const explorer = tabs[0];
+    if (route.kind === "explorer") {
+      if (route.url && route.url !== currentUrl(explorer)) navigate(explorer, route.url, false);
+      activate(explorer, false);
+      return explorer;
+    }
+    if (route.kind === "reader" && source?.kind === "reader" && !background) {
+      navigate(source, route.url, true);
+      return source;
+    }
+    let tab =
+      route.kind === "cycler"
+        ? tabs.find((t) => t.kind === "cycler")
+        : tabs.find((t) => t.kind === "reader" && currentId(t) === route.id);
+    if (!tab) tab = addTab(route.kind, route.url);
+    if (background) save();
+    else activate(tab, false);
+    return tab;
+  }
+
+  /** Navigates a loaded tab (Explorer, or the reader that asked) without reloading the shell. */
+  function navigate(tab, url, replace) {
+    const loc = tab.frame.contentWindow.location;
+    if (replace) loc.replace(url);
+    else loc.assign(url);
+  }
+
+  /** Entry point for embedded pages (see embed.js). Returns true when the shell handled `href`. */
+  function open(href, { from = null, newTab = false } = {}) {
+    const route = routeFor(href, location.href);
+    if (!route) return false;
+    const source = tabs.find((tab) => tab.frame.contentWindow === from);
+    // Explorer's own links (folders, crumbs) stay with Explorer.
+    if (source === tabs[0] && route.kind === "explorer" && !route.shell) return false;
+    openRoute(route, { source, background: newTab });
+    return true;
+  }
+
+  // ---- keyboard
+
+  function onTabKey(event) {
+    const index = tabs.findIndex((tab) => tab.button === event.target);
+    if (index < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
+    const last = tabs.length - 1;
+    const moves = { ArrowLeft: index === 0 ? last : index - 1, ArrowRight: index === last ? 0 : index + 1, Home: 0, End: last };
+    if (event.key in moves) {
+      event.preventDefault();
+      activate(tabs[moves[event.key]], true);
+    } else if (event.key === "Delete" && index > 0) {
+      event.preventDefault();
+      closeTab(tabs[index]);
+    }
+  }
+
+  // ---- launcher (new tab)
+
+  function launcherOpen() {
+    return !ui.launcher.hidden;
+  }
+
+  function showLauncher() {
+    ui.launcher.hidden = false;
+    ui.add.setAttribute("aria-expanded", "true");
+    const button = ui.add.getBoundingClientRect();
+    const width = ui.launcher.offsetWidth;
+    ui.launcher.style.top = `${Math.round(button.bottom + 2)}px`;
+    ui.launcher.style.left = `${Math.max(4, Math.min(Math.round(button.left), window.innerWidth - width - 4))}px`;
+    ui.find.focus();
+    ui.find.select();
+    if (!library) loadLibrary();
+    else renderResults();
+  }
+
+  function hideLauncher(returnFocus) {
+    if (!launcherOpen()) return;
+    ui.launcher.hidden = true;
+    ui.add.setAttribute("aria-expanded", "false");
+    if (returnFocus) ui.add.focus();
+  }
+
+  async function loadLibrary() {
+    library = { pending: true, headers: [], featured: 0 };
+    ui.findStatus.textContent = "Loading the notebook index…";
+    ui.results.replaceChildren();
+    try {
+      const response = await fetchImpl(LIBRARY_URL, { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error(`The desk server returned ${response.status}.`);
+      library = libraryHeaders(await response.json());
+      renderResults();
+    } catch (error) {
+      library = null;
+      const retry = el("button", { type: "button", text: "Retry" });
+      retry.addEventListener("click", loadLibrary);
+      ui.findStatus.replaceChildren(`Could not load the notebook index. ${error.message} `, retry);
+    }
+  }
+
+  function renderResults() {
+    if (!library || library.pending) return;
+    const term = ui.find.value;
+    const found = term.trim() ? findDocuments(library.headers, term) : library.headers.slice(0, library.featured);
+    ui.findStatus.textContent = term.trim()
+      ? `${found.length === MAX_RESULTS ? "First " : ""}${found.length} ${found.length === 1 ? "match" : "matches"}`
+      : "Library";
+    ui.results.replaceChildren(
+      ...found.map((header) => {
+        const button = el(
+          "button",
+          { type: "button", className: "desk-result", "data-id": header.id },
+          iconImage(root, { name: header.title, kind: header.kind, type: "document" }, { className: "icon" }),
+          el("span", { className: "desk-result-title", text: header.title }),
+          el("span", { className: "desk-result-meta", text: [header.kind, header.id].filter(Boolean).join(" · ") }),
+        );
+        const choose = (event) => {
+          const background = event.button === 1 || event.metaKey || event.ctrlKey;
+          openRoute(routeFor(docUrl(header.id), location.href), { background });
+          if (!background) hideLauncher(false);
+        };
+        button.addEventListener("click", choose);
+        button.addEventListener("auxclick", (event) => event.button === 1 && choose(event));
+        return el("li", {}, button);
+      }),
+    );
+  }
+
+  function onLauncherKey(event) {
+    const buttons = [...ui.results.querySelectorAll("button")];
+    const at = buttons.indexOf(event.target);
+    if (event.key === "Escape") {
+      event.preventDefault();
+      hideLauncher(true);
+    } else if (event.key === "Enter" && event.target === ui.find && buttons.length) {
+      event.preventDefault();
+      buttons[0].click();
+    } else if (event.key === "ArrowDown" && (event.target === ui.find || at >= 0) && buttons.length) {
+      event.preventDefault();
+      buttons[Math.min(at + 1, buttons.length - 1)].focus();
+    } else if (event.key === "ArrowUp" && at >= 0) {
+      event.preventDefault();
+      (at === 0 ? ui.find : buttons[at - 1]).focus();
+    }
+  }
+
+  // ---- wiring
+
+  function bind() {
+    ui.tablist.addEventListener("keydown", onTabKey);
+    ui.add.addEventListener("click", () => (launcherOpen() ? hideLauncher(true) : showLauncher()));
+    ui.launcherClose.addEventListener("click", () => hideLauncher(true));
+    ui.launcher.addEventListener("keydown", onLauncherKey);
+    ui.find.addEventListener("input", renderResults);
+    ui.newReader.addEventListener("click", () => {
+      hideLauncher(false);
+      activate(addTab("reader", PAGES.reader), true);
+    });
+    ui.newCycler.addEventListener("click", () => {
+      hideLauncher(false);
+      activate(openRoute(routeFor(PAGES.cycler, location.href)), true);
+    });
+    root.addEventListener("pointerdown", (event) => {
+      if (launcherOpen() && !ui.launcher.contains(event.target) && !ui.add.contains(event.target)) hideLauncher(false);
+    });
+    // Focus moving into a tab's frame blurs the shell window.
+    window.addEventListener("blur", () => hideLauncher(false));
+    window.addEventListener("hashchange", () => openRoute(routeFor(location.href, location.href)));
+    window.addEventListener("pagehide", save);
+  }
+
+  function start() {
+    bind();
+    for (const saved of restoreTabs(storage.getItem(STORAGE_KEY), location.href)) addTab(saved.kind, saved.url, { show: false, label: saved.label, docKind: saved.docKind });
+    // Explorer always loads, so its startup focus never lands after a later tab switch.
+    load(tabs[0]);
+    openRoute(routeFor(location.href, location.href));
+  }
+
+  return { start, open, tabs, openRoute };
+}
+
+// A shell page loaded inside a desk tab (a page navigated there) stays inert;
+// the outer shell turns it into a tab (see onFrameLoad).
+if (typeof document !== "undefined" && document.getElementById("desk-tabs") && !window.frameElement?.hasAttribute("data-desk-frame")) {
+  const desk = createDesk();
+  window.deskShell = { open: desk.open };
+  globalThis.notebookDesk = desk;
+  desk.start();
+}
