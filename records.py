@@ -11,7 +11,6 @@ from urllib.parse import urlsplit
 
 from catalog import RECORD_ID, project_folders, sections_for, source_url
 
-ENDPOINTS = {"etr": "entries", "prt": "protocols", "seq": "sequences"}
 RECORD_PART = re.compile(r"((?:etr|prt|seq)_[A-Za-z0-9]+)(?:-.*)?")
 PROJECT_ID = re.compile(r"lib_[A-Za-z0-9]+")
 
@@ -92,9 +91,9 @@ def store_record(root, project_id, record, *, expected_id=None, replace=False):
 
 def fetch_record(workspace, url):
     """Read one known record through the user's existing named browser context."""
-    from tools.benchling_session import session_name
+    from tools.benchling_session import RECORD_ENDPOINTS, session_name
     origin, key = target(url)
-    endpoint = "/1/api/" + ENDPOINTS[key.split("_", 1)[0]] + "/" + key
+    endpoint = RECORD_ENDPOINTS[key.split("_", 1)[0]] % key
     # Never follow authentication redirects or print the response body to a terminal.
     script = """async page => {
       const origin = ORIGIN;

@@ -31,11 +31,11 @@ def project_folders(folder, project_id):
     return None
 
 
-def source_url(value):
+def source_url(value, origin="https://benchling.com"):
     if not isinstance(value, str):
         return ""
     if value.startswith("/") and not value.startswith("//"):
-        value = "https://benchling.com" + value
+        value = origin + value
     if "\\" in value or any(ord(c) <= 32 or ord(c) == 127 for c in value):
         return ""
     try:
@@ -58,7 +58,7 @@ def linked_record(url):
     return ids[-1] if ids else None
 
 
-def link_ranges(formats, low, high, shift=0):
+def link_ranges(formats, low, high, shift=0, *, origin="https://benchling.com"):
     """Return Benchling link ranges inside [low, high), moved to start at `shift`.
 
     Only https://benchling.com targets are kept; other schemes and hosts stay plain text.
@@ -69,7 +69,7 @@ def link_ranges(formats, low, high, shift=0):
         if not isinstance(item, dict):
             continue
         start, end = item.get("start"), item.get("end")
-        url = source_url((item.get("data") or {}).get("url") if isinstance(item.get("data"), dict) else None)
+        url = source_url((item.get("data") or {}).get("url") if isinstance(item.get("data"), dict) else None, origin)
         if type(start) is not int or type(end) is not int or not url:
             continue
         start, end = max(start, low), min(end, high)
@@ -207,7 +207,13 @@ class SectionBuilder:
         return {"title": self.title, "lines": self.lines, "blocks": self.blocks}
 
 
+def record_origin(record):
+    host = urlsplit(source_url(record.get("editURL"))).netloc
+    return "https://" + (host or "benchling.com")
+
+
 def note_sections(record):
+    origin = record_origin(record)
     sections = []
     for day in record.get("entryDays", []):
         title = " · ".join(str(value) for value in (day.get("date"), day.get("title")) if value)
@@ -218,7 +224,7 @@ def note_sections(record):
                 level = HEADER_LEVELS.get(part.get("headerType"))
                 role = "heading" if level else "list" if part.get("listType") in LIST_MARKERS else "text"
                 marker = LIST_MARKERS.get(part.get("listType"), "")
-                links = link_ranges(part.get("formats"), 0, utf16_length(part["text"]), utf16_length(marker))
+                links = link_ranges(part.get("formats"), 0, utf16_length(part["text"]), utf16_length(marker), origin=origin)
                 out.text(marker + part["text"], role, depth, level, links)
             if part.get("type") == "table":
                 out.table(part.get("table") or {}, depth)
@@ -232,13 +238,14 @@ def note_sections(record):
 
 
 def protocol_sections(record, calculator=False):
+    origin = record_origin(record)
     sections = []
     if record.get("description"):
         out = SectionBuilder("Description")
         offset = 0
         for chunk in record["description"].splitlines(keepends=True):
             line = (chunk.splitlines() or [""])[0]
-            out.text(line, links=link_ranges(record.get("descriptionFormats"), offset, offset + utf16_length(line)))
+            out.text(line, links=link_ranges(record.get("descriptionFormats"), offset, offset + utf16_length(line), origin=origin))
             offset += utf16_length(chunk)
         sections.append(out.section())
     materials = SectionBuilder("Materials")
@@ -260,7 +267,7 @@ def protocol_sections(record, calculator=False):
                 sections.append(current.section())
             current = SectionBuilder(text)
         elif text:
-            links = link_ranges(step.get("formats"), 0, utf16_length(text))
+            links = link_ranges(step.get("formats"), 0, utf16_length(text), origin=origin)
             current.text(text, "description" if level == "DESC" else "step", depth, links=links)
             depth += 1
         if step.get("table"):

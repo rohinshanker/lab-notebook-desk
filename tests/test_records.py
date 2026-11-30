@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import desk
-from catalog import Catalog, source_url
+from catalog import Catalog, sections_for, source_url
 from records import checked_record, fetch_record, store_record, target
 from workspace import create_workspace, setup_workspace
 
@@ -120,6 +120,14 @@ class Workflow(unittest.TestCase):
                     "https://benchling.com/a?next=etr_Test", "https://[bad", "https://benchling.com/abc\n/etr_Test"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 target(bad)
+
+    def test_relative_note_link_preserves_the_source_tenant(self):
+        note = sample()
+        note["editURL"] = "https://lab.benchling.com/f/etr_Test"
+        part = note["entryDays"][0]["note"]["noteParts"][0]
+        part["formats"] = {"link": [{"start": 0, "end": 3, "data": {"url": "/f/etr_Box"}}]}
+        line = sections_for(note)[0]["blocks"][0]
+        self.assertEqual(line["links"][0]["url"], "https://lab.benchling.com/f/etr_Box")
 
     def test_authenticated_transport(self):
         # No browser or account is contacted by this unit test.

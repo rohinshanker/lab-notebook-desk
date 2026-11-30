@@ -60,6 +60,12 @@ def check(workspace):
           return "ready";
         }""".replace("RECORD_URL", json.dumps(url)).replace("json: RECORD", "json: " + json.dumps(record))
         run(*cli, "--raw", "run-code", mock, cwd=workspace)
+        verify = [sys.executable, str(ROOT / "tools/benchling_session.py"), "check"]
+        run(*verify, url, cwd=workspace)
+        denied = subprocess.run(verify + [url.replace("etr_Demo", "etr_Unknown")], cwd=workspace,
+                                capture_output=True, text=True, timeout=45)
+        if denied.returncode == 0:
+            raise RuntimeError("A public HTML page incorrectly confirmed access to a missing record")
         pull = [sys.executable, str(ROOT / "desk.py"), "--config", str(config_path), "pull", url]
         for expected in ("saved", "unchanged"):
             if not run(*pull, cwd=workspace).startswith(expected + " etr_Demo"):
