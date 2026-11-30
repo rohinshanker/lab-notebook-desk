@@ -1,0 +1,40 @@
+# Lab Notebook Desk
+
+An agent-ready, local-first desk for your lab notebook. Browse your files, read Benchling notes and protocols in tabs, use saved tables as calculators, and draw thermal cycler programs for export as PNG. The desktop runs on your computer with Python 3.9 or newer.
+
+## Start with an agent
+
+1. Choose **Use this template → Create a new repository** on GitHub. Choose who can see your copy, clone it to your computer, and open that folder in Paseo, Codex, Claude Code or another local coding agent.
+2. Give the agent this prompt. Supply a project and a few records you can access, or start with ordinary local files.
+
+   > Set up Notebook Desk for my project. Read AGENTS.md. Ask me for the project link and which files or records to include. Walk me through my own Benchling sign-in if needed. Import the items I select, then open Explorer and give me a link to one document.
+
+3. Complete any sign-in and MFA yourself in the browser window the agent opens. Imported documents, the workspace identity, and the local file shelf are ignored by Git. The agent uses a separate browser profile on your computer.
+
+The agent needs a **local checkout, terminal and browser** for the interactive sign-in. Connecting a hosted agent only to GitHub gives it access to repository code. For an offline setup, use saved JSON records or the local file shelf.
+
+## Start from a terminal
+
+```sh
+python3 desk.py setup --project "My notebook"
+python3 desk.py serve
+```
+
+Open [Notebook Desk on this computer](http://127.0.0.1:8874/). **Explorer** is pinned. Use **+** to open documents or the thermal cycler. Open **Workspace files** to browse files you copy into `files/`. To start with Benchling, pass `--project-id lib_YOUR_ID` to **setup**. A local-only workspace can be connected later by setting `project_id` in its ignored `desk.json`.
+
+**Benchling sign-in** and **notebook import** are repository-local skills. Agents that read Markdown directly can follow the same instructions. The former uses Microsoft's Playwright CLI. The reader and file shelf run without Node or a Benchling login. [Sign-in skill](.agents/skills/benchling-sign-in/SKILL.md) · [Import skill](.agents/skills/notebook-import/SKILL.md) · [Playwright CLI](https://github.com/microsoft/playwright-cli)
+
+## At the bench
+
+- **Read** preserves section hierarchy, linked records and horizontally scrollable tables. **Save** downloads a standalone HTML reader. For live phone access, use your existing private route to the computer; phone localhost refers to the phone.
+- **Calculate** enables temporary inputs on supported formula tables for the protocols you choose in `desk.json`. An offline export includes the calculator.
+- **Thermal Cycler** starts with a blank program. A GOTO with 19 extra repeats runs the repeated block 20 times. **Download PNG** saves the complete diagram for insertion into Benchling.
+- **Source** opens the original record. The included import workflow reads cloud records and writes local snapshots. People with edit permission can use the original Benchling editor for cloud changes.
+
+[Workspace commands](WORKSPACE.md) · [File icons and authoring tools](docs/file-icons.md) · [Artwork credits](public/assets/ATTRIBUTION.md)
+
+## Checks
+
+Run `python3 -m unittest discover -s tests` then `node --test tests/*.test.mjs` and `node tools/icons.mjs check` from the checkout. The Python workflow tests use synthetic records and temporary directories.
+
+With Chromium and Playwright CLI installed, run `python3 tests/browser_smoke.py` for a real browser check of a simulated Benchling import and the reader at four viewport widths. Its synthetic tenant is intercepted inside the test browser.
