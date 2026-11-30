@@ -22,7 +22,7 @@ python3 desk.py serve
 
 Open [Notebook Desk on this computer](http://127.0.0.1:8874/). **Explorer** is pinned. Use **+** to open documents or the thermal cycler. Open **Workspace files** to browse files you copy into `files/`. To start with Benchling, pass `--project-id lib_YOUR_ID` to **setup**. A local-only workspace can be connected later by setting `project_id` in its ignored `desk.json`.
 
-The repository includes skills for **Benchling sign-in**, **notebook import** and **drafting entries from your work**. Agents that read Markdown directly can follow the same instructions. The sign-in helper uses Microsoft's Playwright CLI. The reader and file shelf run without Node or a Benchling login. [Sign-in skill](.agents/skills/benchling-sign-in/SKILL.md) · [Import skill](.agents/skills/notebook-import/SKILL.md) · [Curation skill](.agents/skills/notebook-curate/SKILL.md) · [Playwright CLI](https://github.com/microsoft/playwright-cli)
+The repository includes skills for **Benchling sign-in**, **notebook import** and **drafting entries from your work**. Agents that read Markdown directly can follow the same instructions. The sign-in helper uses Microsoft's Playwright CLI on macOS or Linux. The reader and file shelf run without Node or a Benchling login. [Sign-in skill](.agents/skills/benchling-sign-in/SKILL.md) · [Import skill](.agents/skills/notebook-import/SKILL.md) · [Curation skill](.agents/skills/notebook-curate/SKILL.md) · [Playwright CLI](https://github.com/microsoft/playwright-cli)
 
 ## At the bench
 
