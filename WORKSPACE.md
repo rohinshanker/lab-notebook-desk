@@ -1,6 +1,6 @@
 # Workspace commands
 
-From a fresh clone, run `python3 desk.py setup --project "My notebook"`. For Benchling, also supply `--project-id lib_YOUR_ID`. Setup creates a unique workspace identity, `desk.json`, and empty `files/` and `snapshots/` directories. Running setup again preserves existing configuration.
+From a fresh clone, run `python3 desk.py setup --project "My notebook"`. For Benchling, also supply `--project-id lib_YOUR_ID`. Setup creates a unique workspace identity, `desk.json`, and empty `files/` and `snapshots/` directories. If the checkout is already configured, setup exits with status 1 and preserves the existing configuration.
 
 | Command | Result |
 | --- | --- |
@@ -8,7 +8,7 @@ From a fresh clone, run `python3 desk.py setup --project "My notebook"`. For Ben
 | `python3 desk.py --port 8875 serve` | Run a second desk on the same machine |
 | `python3 desk.py find "meeting"` | Find a saved document by title or ID |
 | `python3 desk.py read etr_ID` | Print that saved record in the local terminal |
-| `python3 desk.py import /path/to/record.json` | Validate and import one native Benchling record |
+| `python3 desk.py import .private/record.json` | Validate and import one native Benchling record |
 | `python3 desk.py pull "RECORD_URL"` | Read one record through the member's authenticated Playwright session |
 | `python3 desk.py init ../my-other-desk --project "Second desk"` | Create a separate, empty workspace with its own identity |
 

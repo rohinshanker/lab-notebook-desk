@@ -24,7 +24,7 @@ def target(url):
     ids = [m[1] for item in parsed.path.split("/") if (m := RECORD_PART.fullmatch(item))]
     if len(ids) != 1:
         raise ValueError("Open the record and copy its URL with the etr_, prt_ or seq_ ID.")
-    return f"https://{parsed.netloc}", ids[0]
+    return f"https://{parsed.hostname}", ids[0]
 
 
 def checked_record(record, project_id, expected_id=None):
