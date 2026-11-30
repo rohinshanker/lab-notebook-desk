@@ -69,7 +69,7 @@ def create_workspace(source, destination, project, project_id=None):
 
         shutil.copytree(source / "public", build / "public", ignore=skip_private)
         for directory in (".agents/skills", ".claude/skills"):
-            for skill in ("benchling-sign-in", "notebook-import"):
+            for skill in ("benchling-sign-in", "notebook-import", "notebook-curate"):
                 rel = Path(directory) / skill / "SKILL.md"
                 (build / rel).parent.mkdir(parents=True)
                 shutil.copy2(source / rel, build / rel)

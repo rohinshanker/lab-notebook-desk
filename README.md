@@ -22,14 +22,14 @@ python3 desk.py serve
 
 Open [Notebook Desk on this computer](http://127.0.0.1:8874/). **Explorer** is pinned. Use **+** to open documents or the thermal cycler. Open **Workspace files** to browse files you copy into `files/`. To start with Benchling, pass `--project-id lib_YOUR_ID` to **setup**. A local-only workspace can be connected later by setting `project_id` in its ignored `desk.json`.
 
-**Benchling sign-in** and **notebook import** are repository-local skills. Agents that read Markdown directly can follow the same instructions. The former uses Microsoft's Playwright CLI. The reader and file shelf run without Node or a Benchling login. [Sign-in skill](.agents/skills/benchling-sign-in/SKILL.md) · [Import skill](.agents/skills/notebook-import/SKILL.md) · [Playwright CLI](https://github.com/microsoft/playwright-cli)
+The repository includes skills for **Benchling sign-in**, **notebook import** and **drafting entries from your work**. Agents that read Markdown directly can follow the same instructions. The sign-in helper uses Microsoft's Playwright CLI. The reader and file shelf run without Node or a Benchling login. [Sign-in skill](.agents/skills/benchling-sign-in/SKILL.md) · [Import skill](.agents/skills/notebook-import/SKILL.md) · [Curation skill](.agents/skills/notebook-curate/SKILL.md) · [Playwright CLI](https://github.com/microsoft/playwright-cli)
 
 ## At the bench
 
 - **Read** preserves section hierarchy, linked records and horizontally scrollable tables. **Save** downloads a standalone HTML reader. For live phone access, use your existing private route to the computer; phone localhost refers to the phone.
 - **Calculate** enables temporary inputs on supported formula tables for the protocols you choose in `desk.json`. An offline export includes the calculator.
 - **Thermal Cycler** starts with a blank program. A GOTO with 19 extra repeats runs the repeated block 20 times. **Download PNG** saves the complete diagram for insertion into Benchling.
-- **Source** opens the original record. The included import workflow reads cloud records and writes local snapshots. People with edit permission can use the original Benchling editor for cloud changes.
+- **Source** opens the original record. The included import workflow reads cloud records and writes local snapshots. The curation skill guides the agent through a specifically requested cloud edit and a saved-state check in the original Benchling editor.
 
 [Workspace commands](WORKSPACE.md) · [File icons and authoring tools](docs/file-icons.md) · [Artwork credits](public/assets/ATTRIBUTION.md)
 
