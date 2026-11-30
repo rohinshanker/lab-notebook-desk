@@ -6,6 +6,7 @@ Start in the member's local checkout. Read the applicable skill before performin
 | --- | --- |
 | Create a workspace, add files, import or refresh Benchling records, find a reader link | [.agents/skills/notebook-import/SKILL.md](.agents/skills/notebook-import/SKILL.md) |
 | Open a dedicated browser, hand over sign-in or MFA, resume the browser, check access | [.agents/skills/benchling-sign-in/SKILL.md](.agents/skills/benchling-sign-in/SKILL.md) |
+| Turn selected evidence into source-linked notebook drafts or apply a specific requested cloud edit | [.agents/skills/notebook-curate/SKILL.md](.agents/skills/notebook-curate/SKILL.md) |
 
 Use the member's chosen project and records. Ask for a project URL or a record selection when missing. A GitHub clone provides the program; Benchling access comes from that member's own session. The member enters credentials in the browser. Use separate workspaces for separate projects.
 
