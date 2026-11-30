@@ -15,3 +15,11 @@ __pycache__/
 *.pyc
 .DS_Store
 node_modules/
+# Per-user agent permissions, notes and private exports
+/.claude/settings.local.json
+/CLAUDE.local.md
+/.codex/
+/.paseo/
+/etr_*.json
+/prt_*.json
+/seq_*.json

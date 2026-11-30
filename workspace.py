@@ -54,7 +54,7 @@ def create_workspace(source, destination, project, project_id=None):
         raise ValueError("Enter a workspace name and a nonempty project ID.")
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("Choose a new workspace directory.")
-    for shared in ("public", "tools", "docs", ".agents", ".claude"):
+    for shared in ("public", "tools", "docs", ".agents", ".claude", "snapshots", "files", ".git"):
         if (source / shared).resolve() in destination.resolve().parents:
             raise ValueError("Choose a workspace outside the application's bundled assets.")
     destination.parent.mkdir(parents=True, exist_ok=True)

@@ -11,7 +11,7 @@ An agent-ready, local-first desk for your lab notebook. Browse your files, read 
 
 3. Complete any sign-in and MFA yourself in the browser window the agent opens. Imported documents, the workspace identity, and the local file shelf are ignored by Git. The agent uses a separate browser profile on your computer.
 
-The agent needs a **local checkout, terminal and browser** for the interactive sign-in. Connecting a hosted agent only to GitHub gives it access to repository code. For an offline setup, use saved JSON records or the local file shelf.
+The agent needs a **local checkout, terminal and browser** for the interactive sign-in. Connecting a hosted agent only to GitHub gives it access to repository code. For offline use, the local file shelf works immediately. Importing saved Benchling JSON also requires the original project’s lib_ ID in the workspace configuration.
 
 ## Start from a terminal
 

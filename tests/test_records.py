@@ -105,10 +105,14 @@ class Workflow(unittest.TestCase):
         self.assertTrue((path / "tools/benchling_session.py").is_file())
         self.assertEqual(list((path / "snapshots").iterdir()), [])
         self.assertEqual(list((path / "files").iterdir()), [])
+        for folder in ("files", "snapshots", ".git"):
+            with self.assertRaises(ValueError):
+                create_workspace(path, path / folder / "nested", "Duplicate")
 
     def test_project_links(self):
         url = "https://team.benchling.com/project/etr_Test-inventory/edit"
         self.assertEqual(target(url), ("https://team.benchling.com", "etr_Test"))
+        self.assertEqual(target("https://TEAM.benchling.com:443/etr_Test"), ("https://team.benchling.com", "etr_Test"))
         self.assertEqual(source_url("/project"), "https://benchling.com/project")
         for bad in ("http://benchling.com/a/etr_Test", "https://benchling.com.evil.test/a/etr_Test",
                     "https://benchling.com@elsewhere.test/a/etr_Test", "https://user@benchling.com/etr_Test",

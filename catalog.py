@@ -42,7 +42,7 @@ def source_url(value):
         parsed = urlsplit(value)
     except ValueError:
         return ""
-    if parsed.scheme == "https" and re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*benchling\.com", parsed.netloc, re.I):
+    if parsed.scheme == "https" and re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*benchling\.com(?::443)?", parsed.netloc, re.I):
         return value
     return ""
 
