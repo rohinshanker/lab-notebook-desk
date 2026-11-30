@@ -1,0 +1,17 @@
+# User configuration and all locally imported data
+/desk.json
+/snapshots/
+/files/
+/workspaces/
+/.private/
+/.playwright-cli/
+/.playwright/
+/playwright-report/
+/test-results/
+/.auth/
+.env
+.env.*
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/
