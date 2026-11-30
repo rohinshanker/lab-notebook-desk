@@ -1,0 +1,244 @@
+/* Thermal cycler program page. Theme primitives live in theme.css. */
+
+.cy-window {
+  display: flex;
+  flex-direction: column;
+  width: min(1180px, calc(100vw - 32px));
+  min-height: calc(100dvh - 32px);
+  margin: 16px auto;
+}
+
+.cy-window .title-bar h1 {
+  margin: 0;
+  font-size: 11px;
+}
+
+.cy-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* Inside a desk tab (embed.js): the shell supplies frame and title. */
+.desk-embedded .cy-window {
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  box-shadow: none;
+}
+
+.desk-embedded .cy-window > .title-bar {
+  display: none;
+}
+
+/* Toolbar */
+.cy-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 2px;
+}
+
+.cy-toolbar select {
+  min-width: 160px;
+}
+
+.cy-reader-link {
+  margin-left: auto;
+}
+
+/* Instrument screen */
+.cy-screen {
+  padding: 6px;
+  background: #3a3a36;
+  box-shadow: var(--border-sunken);
+}
+
+.cy-scroll {
+  overflow-x: auto;
+  text-align: center;
+  line-height: 0;
+}
+
+.cy-scroll canvas {
+  display: inline-block;
+  max-width: none;
+  border: 1px solid #111;
+  cursor: pointer;
+}
+
+/* Editor */
+.cy-editor {
+  display: grid;
+  gap: 8px;
+  padding: 8px 2px;
+}
+
+.cy-program {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+.cy-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cy-field input {
+  width: 72px;
+}
+
+.cy-name {
+  flex: 1 1 260px;
+}
+
+.cy-name input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.cy-unit {
+  min-width: 14px;
+}
+
+.cy-hint {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+
+.cy-steps {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  list-style: none;
+  background: #fff;
+  box-shadow: var(--border-sunken);
+}
+
+.cy-steps:empty {
+  display: none;
+}
+
+.cy-step {
+  display: grid;
+  grid-template-columns: 28px 112px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 6px;
+}
+
+.cy-step.cy-selected {
+  background: var(--select-bg);
+  color: var(--select-fg);
+}
+
+.cy-step-num {
+  font-weight: 700;
+  text-align: center;
+  padding: 2px 0;
+  background: #d8d23a;
+  color: #2a2a10;
+}
+
+.cy-step-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.cy-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cy-passes {
+  font-weight: 700;
+}
+
+.cy-step-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.cy-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+input[aria-invalid="true"] {
+  background: #ffe4e4;
+  outline: 1px solid #c00000;
+  outline-offset: -1px;
+}
+
+.cy-errors {
+  margin: 0;
+  padding: 6px 8px 6px 24px;
+  background: #fff;
+  color: #a00000;
+  box-shadow: var(--border-sunken);
+  line-height: 1.6;
+}
+
+.cy-status-note {
+  flex: 0 0 auto;
+}
+
+/* Phones: wallpaper margin stays; step rows stack. */
+@media (max-width: 759px) {
+  .cy-window {
+    width: calc(100vw - 12px);
+    min-height: calc(100dvh - 12px);
+    margin: 6px auto;
+  }
+
+  .cy-toolbar > * {
+    flex: 1 1 auto;
+  }
+
+  .cy-toolbar select {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .cy-reader-link {
+    margin-left: 0;
+  }
+
+  .cy-screen {
+    padding: 3px;
+  }
+
+  .cy-step {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    grid-template-areas: "num kind actions" "fields fields fields";
+    padding: 6px 4px;
+  }
+
+  .cy-step-num { grid-area: num; }
+  .cy-step select { grid-area: kind; }
+  .cy-step-actions { grid-area: actions; }
+  .cy-step-fields { grid-area: fields; }
+
+  .cy-step-actions button {
+    padding: 0 8px;
+  }
+
+  .cy-status-note {
+    display: none;
+  }
+}

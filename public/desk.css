@@ -1,0 +1,250 @@
+/* Notebook Desk tab shell. Theme primitives live in theme.css; pages inside
+   tabs adapt through embed.css. */
+
+.desk {
+  display: flex;
+  flex-direction: column;
+  width: min(1280px, calc(100vw - 32px));
+  height: calc(100dvh - 32px);
+  margin: 16px auto;
+}
+
+.desk .title-bar h1,
+.desk-launcher .title-bar h2 {
+  margin: 0;
+  font-size: 11px;
+}
+
+/* Tab strip */
+.desk-strip {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 2px 0;
+}
+
+.desk-tabs {
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  padding-top: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.desk-tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  max-width: 230px;
+  min-height: 21px;
+  padding: 1px 4px 1px 2px;
+  background: var(--surface);
+  box-shadow: inset 1px 1px var(--button-highlight), inset -1px 0 var(--window-frame), inset -2px 0 var(--button-shadow);
+}
+
+.desk-tab:has([aria-selected="true"]) {
+  z-index: 1;
+  min-height: 24px;
+  margin: 0 -2px -2px;
+  padding-bottom: 3px;
+}
+
+.desk-tab-button {
+  min-width: 0;
+  min-height: 18px;
+  padding: 0 4px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.desk-tab-button:active {
+  box-shadow: none;
+}
+
+.desk-tab-button:focus-visible {
+  outline-offset: -1px;
+}
+
+.desk-tab-button[aria-selected="true"] .desk-tab-label {
+  font-weight: 700;
+}
+
+.desk-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-tab-close,
+.title-bar-close {
+  min-width: 16px;
+  min-height: 14px;
+  padding: 0;
+  background: var(--surface) url("assets/icons/close.svg") no-repeat center;
+}
+
+.title-bar-close {
+  margin-left: auto;
+}
+
+.desk-new {
+  flex: none;
+  min-width: 23px;
+  min-height: 20px;
+  margin-bottom: 2px;
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+/* Panels: inactive tabs stay laid out (keeping scroll and state) but hidden. */
+.desk-panels {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  box-shadow: inset 1px 1px var(--button-highlight), inset -1px -1px var(--window-frame), inset -2px -2px var(--button-shadow);
+}
+
+.desk-panel {
+  position: absolute;
+  inset: 3px;
+}
+
+.desk-panel[inert] {
+  visibility: hidden;
+}
+
+.desk-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--surface);
+}
+
+/* New-tab launcher */
+.desk-launcher {
+  position: fixed;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 8px));
+  max-height: calc(100dvh - 80px);
+  box-shadow: var(--border-window), 3px 3px 0 rgb(0 0 0 / 35%);
+}
+
+.desk-launcher[hidden] {
+  display: none;
+}
+
+.desk-launcher-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 4px;
+}
+
+.desk-find-status {
+  min-height: 13px;
+  margin: 2px 0 0;
+}
+
+.desk-results {
+  flex: 1 1 auto;
+  min-height: 60px;
+  max-height: 320px;
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.desk-result {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: 6px;
+  justify-content: stretch;
+  justify-items: start;
+  width: 100%;
+  min-height: 0;
+  padding: 3px 4px;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+}
+
+.desk-result:hover,
+.desk-result:focus-visible {
+  background: var(--select-bg);
+  color: var(--select-fg);
+  outline: 1px dotted var(--select-fg);
+  outline-offset: -1px;
+}
+
+.desk-result .icon {
+  grid-row: span 2;
+}
+
+.desk-result-title {
+  max-width: 100%;
+  font-family: var(--font-body);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.desk-result-meta {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-launch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+@media (max-width: 759px) {
+  .desk {
+    width: 100vw;
+    height: 100dvh;
+    margin: 0;
+  }
+
+  .desk-tab {
+    max-width: 170px;
+  }
+}
+
+@media (pointer: coarse) {
+  .desk-tab {
+    min-height: 32px;
+  }
+
+  .desk-tab:has([aria-selected="true"]) {
+    min-height: 35px;
+  }
+
+  .desk-tab-button {
+    min-height: 30px;
+  }
+
+  .desk-tab-close {
+    min-width: 28px;
+    min-height: 26px;
+  }
+
+  .desk-new {
+    min-width: 36px;
+    min-height: 32px;
+  }
+
+  .desk-result {
+    min-height: 40px;
+  }
+}

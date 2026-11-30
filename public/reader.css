@@ -1,0 +1,559 @@
+/* Notebook Reader layout. Theme primitives live in theme.css. */
+
+.reader {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1180px, calc(100vw - 32px));
+  height: calc(100dvh - 32px);
+  margin: 16px auto;
+}
+
+.title-bar h1,
+.title-bar h2 {
+  margin: 0;
+  font-size: 11px;
+}
+
+/* Toolbar */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 2px;
+}
+
+.toolbar-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+.search {
+  display: flex;
+  flex: 1 1 220px;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.library-toggle {
+  display: none;
+}
+
+/* Panes */
+.panes {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 4px;
+  min-height: 0;
+}
+
+.library {
+  min-height: 0;
+  padding: 4px;
+  overflow: auto;
+}
+
+.pane-heading {
+  margin: 2px 2px 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--button-shadow);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.results .pane-heading {
+  margin-top: 12px;
+}
+
+.library-message {
+  margin: 4px;
+  line-height: 1.5;
+}
+
+.library-message button {
+  margin-top: 4px;
+}
+
+.doc-list,
+.result-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doc-link,
+.result-link {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.doc-link:hover .doc-link-title,
+.result-link:hover .result-where {
+  text-decoration: underline;
+}
+
+.doc-link[aria-current="page"] {
+  background: var(--select-bg);
+  color: var(--select-fg);
+}
+
+.doc-link-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.doc-link-title {
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.doc-link-meta {
+  opacity: 0.85;
+}
+
+.result-link {
+  flex-direction: column;
+  border-bottom: 1px dotted var(--button-shadow);
+}
+
+.result-where {
+  font-weight: 700;
+}
+
+.result-kind {
+  opacity: 0.85;
+}
+
+.result-text {
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+mark {
+  background: #ffff80;
+  color: inherit;
+}
+
+/* Document */
+.doc {
+  min-height: 0;
+  padding: 16px 24px 48px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.doc:focus {
+  outline: none;
+}
+
+.doc[aria-busy="true"] {
+  cursor: progress;
+}
+
+.doc-header {
+  max-width: 72ch;
+  margin-bottom: 8px;
+}
+
+.doc-kind {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 1px 5px;
+  background: var(--surface);
+  box-shadow: var(--border-status);
+  font-family: var(--font-chrome);
+  font-size: 11px;
+}
+
+.doc-title {
+  margin: 0 0 10px;
+  font-size: 24px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.doc-meta {
+  margin: -4px 0 10px;
+  color: #555;
+  font-size: 13px;
+}
+
+.doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--font-chrome);
+  font-size: 11px;
+}
+
+/* Prose keeps a reading measure; tables may use the full pane and scroll. */
+.section-title,
+.line {
+  max-width: 72ch;
+}
+
+.section-title {
+  margin: 24px 0 6px;
+  padding-bottom: 3px;
+  border-bottom: 2px solid var(--surface);
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 3px 6px;
+  margin: 0 -6px;
+  scroll-margin: 40px;
+}
+
+.line--blank {
+  height: 10px;
+}
+
+/* Saved hierarchy: protocol descriptions and note indentation levels. */
+.lines {
+  --indent: 24px;
+}
+
+.lines > [data-depth="1"] { padding-left: calc(6px + var(--indent)); }
+.lines > [data-depth="2"] { padding-left: calc(6px + 2 * var(--indent)); }
+.lines > [data-depth="3"] { padding-left: calc(6px + 3 * var(--indent)); }
+.lines > [data-depth="4"] { padding-left: calc(6px + 4 * var(--indent)); }
+.lines > [data-depth="5"] { padding-left: calc(6px + 5 * var(--indent)); }
+.lines > [data-depth="6"] { padding-left: calc(6px + 6 * var(--indent)); }
+
+.line--heading .line-text {
+  font-weight: 700;
+}
+
+.line--heading[data-level="1"] .line-text {
+  font-size: 19px;
+}
+
+.line--heading[data-level="2"] .line-text {
+  font-size: 17px;
+}
+
+.line--description .line-text,
+.line--meta .line-text {
+  color: #555;
+  font-style: italic;
+}
+
+/* Saved tables: semantic headers, horizontal scroll inside the document. */
+.line-table {
+  padding: 4px 6px 10px;
+  margin: 0 -6px;
+  scroll-margin: 40px;
+}
+
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.table-scroll:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: 2px;
+}
+
+.doc-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.doc-table caption {
+  padding: 2px 0 4px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.doc-table th,
+.doc-table td {
+  min-width: 10ch;
+  max-width: 30ch;
+  padding: 3px 8px;
+  border: 1px solid #c0c0c0;
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.doc-table th {
+  background: #efefef;
+}
+
+.doc-table .cell--bold {
+  font-weight: 700;
+}
+
+.doc-table td.mark {
+  min-width: 0;
+  padding: 3px 4px;
+  border-color: transparent #c0c0c0 transparent transparent;
+}
+
+.doc-table .mark input {
+  width: 14px;
+  height: 14px;
+  margin: 2px 0 0;
+  accent-color: var(--dialog-blue);
+}
+
+.doc-table tr[data-place="true"] > * {
+  background: #e8e8ff;
+}
+
+.doc-table tr[data-place="true"] > .mark {
+  box-shadow: inset 3px 0 var(--dialog-blue);
+}
+
+.doc-table tr:has(.mark input:checked) > :not(.mark) {
+  color: #666;
+}
+
+.line input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 5px 0 0;
+  accent-color: var(--dialog-blue);
+}
+
+.line-text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: default;
+}
+
+.line:has(input:checked) .line-text {
+  color: #666;
+}
+
+.line[data-place="true"] {
+  background: #e8e8ff;
+  box-shadow: inset 3px 0 var(--dialog-blue);
+}
+
+.doc[data-kind="Sequence"] .line-text {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+.flash {
+  animation: flash 1.2s ease-out;
+}
+
+@keyframes flash {
+  from {
+    background: #ffff80;
+  }
+}
+
+/* Inline quantities open the converter. */
+.qty {
+  display: inline;
+  min-height: 0;
+  padding: 0 1px;
+  background: none;
+  box-shadow: none;
+  color: var(--link-blue);
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.qty:hover {
+  background: #e8e8ff;
+}
+
+.message {
+  max-width: 60ch;
+  padding: 24px 0;
+}
+
+.message h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+}
+
+.message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--font-chrome);
+  font-size: 11px;
+}
+
+/* Status bar */
+.status-kind {
+  flex: 0 0 auto;
+}
+
+.status-progress {
+  flex: 0 0 auto;
+}
+
+/* Converter window */
+.units {
+  position: fixed;
+  right: 24px;
+  bottom: 48px;
+  z-index: 10;
+  width: 320px;
+}
+
+.units[hidden] {
+  display: none;
+}
+
+.title-bar-close {
+  min-width: 16px;
+  min-height: 14px;
+  margin-left: auto;
+  padding: 0;
+  background: var(--surface) url("assets/icons/close.svg") no-repeat center;
+}
+
+.units-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 6px;
+}
+
+.units-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.units-value {
+  grid-column: 1 / -1;
+}
+
+.units-result {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  padding: 6px;
+  font-family: var(--font-body);
+  font-size: 15px;
+}
+
+.units-result output {
+  font-weight: 700;
+}
+
+/* Mobile: one column, library as a drawer over the document. */
+@media (max-width: 759px) {
+  .reader {
+    width: calc(100vw - 12px);
+    height: calc(100dvh - 12px);
+    margin: 6px auto;
+  }
+
+  .library-toggle {
+    display: inline-flex;
+  }
+
+  .search {
+    flex-basis: 140px;
+  }
+
+  .toolbar-buttons {
+    flex: 1 1 100%;
+  }
+
+  .toolbar-buttons > * {
+    flex: 1;
+  }
+
+  .panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .library {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 5;
+    display: none;
+    width: min(320px, 88%);
+    box-shadow: var(--border-sunken), 4px 0 0 rgb(0 0 0 / 35%);
+  }
+
+  .library-open .library {
+    display: block;
+  }
+
+  .doc {
+    padding: 12px 14px 40px;
+  }
+
+  .doc-title {
+    font-size: 21px;
+  }
+
+  .lines {
+    --indent: 16px;
+  }
+
+  .prose {
+    font-size: 16px;
+  }
+
+  .status-updated {
+    display: none;
+  }
+
+  .status-bar-field {
+    flex: 1 1 auto;
+  }
+
+  .units {
+    right: 6px;
+    bottom: 6px;
+    left: 6px;
+    width: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .line input,
+  .doc-table .mark input {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+  }
+}

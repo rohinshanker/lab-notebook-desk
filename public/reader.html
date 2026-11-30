@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Notebook Reader</title>
+    <link rel="icon" href="assets/icons/notepad.ico" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="reader.css" />
+    <link rel="stylesheet" href="sheet.css" />
+    <link rel="stylesheet" href="embed.css" />
+    <script src="embed.js"></script>
+    <script type="module" src="reader.js"></script>
+  </head>
+  <body>
+    <main id="reader" class="window reader" aria-labelledby="window-title">
+      <div class="title-bar">
+        <img class="icon" src="assets/icons/notepad.ico" alt="" />
+        <h1 class="title-bar-text" id="window-title">Notebook Reader</h1>
+      </div>
+
+      <div class="toolbar" role="toolbar" aria-label="Reader tools">
+        <button type="button" id="library-toggle" class="library-toggle" aria-expanded="false" aria-controls="library">
+          <img class="icon" src="assets/icons/notepad.ico" alt="" />Library
+        </button>
+        <label class="search">
+          <img class="icon" src="assets/icons/search_file.ico" alt="" />
+          <span class="visually-hidden">Search documents</span>
+          <input type="search" id="search" placeholder="Search notebook" autocomplete="off" spellcheck="false" />
+        </label>
+        <div class="toolbar-buttons">
+          <a class="button" id="files-link" href="explorer.html">
+            <img class="icon" src="assets/icons/directory_explorer.ico" alt="" />Files
+          </a>
+          <button type="button" id="units-toggle" aria-expanded="false" aria-controls="units">
+            <img class="icon" src="assets/icons/calculator.ico" alt="" />Units
+          </button>
+          <button type="button" id="download" disabled title="Download this document as one offline HTML file">
+            <img class="icon" src="assets/icons/floppy_drive_3-5.ico" alt="" />Save
+          </button>
+          <a class="button" id="source-link" target="_blank" rel="noopener noreferrer" hidden>
+            <img class="icon" src="assets/icons/world.ico" alt="" />Source
+          </a>
+        </div>
+      </div>
+
+      <div class="panes">
+        <nav id="library" class="library field" aria-label="Library">
+          <h2 class="pane-heading">Library</h2>
+          <p id="library-message" class="library-message" role="status"></p>
+          <ul id="doc-list" class="doc-list"></ul>
+          <section id="results" class="results" aria-labelledby="results-heading" hidden>
+            <h2 class="pane-heading" id="results-heading" aria-live="polite"></h2>
+            <ol id="result-list" class="result-list"></ol>
+          </section>
+        </nav>
+        <article id="doc" class="doc field prose" tabindex="-1" aria-labelledby="doc-title" aria-busy="true"></article>
+      </div>
+
+      <footer class="status-bar">
+        <p class="status-bar-field status-kind" id="status-kind">Loading</p>
+        <p class="status-bar-field status-updated" id="status-updated"></p>
+        <p class="status-bar-field status-progress" id="status-progress" aria-live="polite"></p>
+      </footer>
+    </main>
+
+    <section id="units" class="window units" aria-labelledby="units-title" hidden>
+      <div class="title-bar">
+        <img class="icon" src="assets/icons/calculator.ico" alt="" />
+        <h2 class="title-bar-text" id="units-title">Unit Converter</h2>
+        <button type="button" id="units-close" class="title-bar-close" aria-label="Close converter"></button>
+      </div>
+      <div class="window-body units-form">
+        <label class="units-value">
+          Value
+          <input id="unit-value" type="number" step="any" inputmode="decimal" value="1" />
+        </label>
+        <label>
+          From
+          <select id="unit-from"></select>
+        </label>
+        <button type="button" id="unit-swap" aria-label="Swap units">⇄</button>
+        <label>
+          To
+          <select id="unit-to"></select>
+        </label>
+        <p class="units-result field">= <output id="unit-result" for="unit-value unit-from unit-to" aria-live="polite"></output></p>
+      </div>
+    </section>
+  </body>
+</html>

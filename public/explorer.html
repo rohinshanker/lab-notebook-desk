@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Explorer</title>
+  <link rel="icon" href="/assets/icons/directory_explorer.ico">
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/explorer.css">
+  <link rel="stylesheet" href="/embed.css">
+  <script src="/embed.js"></script>
+  <script type="module" src="/explorer.js"></script>
+</head>
+<body class="ex-body">
+  <main class="ex-window" aria-labelledby="ex-title">
+    <header class="ex-titlebar">
+      <h1 id="ex-title"><img class="ex-title-icon" src="/assets/icons/directory_explorer.ico" alt="" width="16" height="16"><span id="ex-title-text">Explorer</span></h1>
+      <a class="ex-titlebar-close" href="/" aria-label="Close Explorer and return to the reader">×</a>
+    </header>
+    <nav class="ex-toolbar" aria-label="Explorer">
+      <button type="button" class="ex-button" id="ex-back" title="Back (Alt+Left)"><span aria-hidden="true">◀</span> Back</button>
+      <button type="button" class="ex-button" id="ex-forward" title="Forward (Alt+Right)">Forward <span aria-hidden="true">▶</span></button>
+      <button type="button" class="ex-button" id="ex-up" title="Up one folder (Backspace)"><span aria-hidden="true">▲</span> Up</button>
+      <button type="button" class="ex-button" id="ex-refresh" title="Refresh (F5)">Refresh</button>
+      <a class="ex-button" id="ex-types" href="/file-types.html" title="Icon key and extension lookup"><img class="ex-button-icon" src="/assets/icons/search_file.ico" alt="" width="16" height="16">File types</a>
+      <a class="ex-button" href="/"><img class="ex-button-icon" src="/assets/icons/notepad.ico" alt="" width="16" height="16">Reader</a>
+    </nav>
+    <div class="ex-address">
+      <span class="ex-address-label" id="ex-address-label">Address</span>
+      <ol class="ex-crumbs" id="ex-crumbs" aria-labelledby="ex-address-label"></ol>
+    </div>
+    <div class="ex-panes">
+      <section class="ex-list-pane" aria-labelledby="ex-list-title">
+        <h2 class="ex-visually-hidden" id="ex-list-title">Contents</h2>
+        <div class="ex-columns" aria-hidden="true">
+          <span>Name</span><span>Type</span><span class="ex-col-updated">Updated</span>
+        </div>
+        <ul class="ex-list" id="ex-list" role="listbox" tabindex="0"
+            aria-labelledby="ex-list-title" aria-busy="true"></ul>
+        <p class="ex-message" id="ex-message" role="status" hidden></p>
+      </section>
+      <section class="ex-preview" id="ex-preview" aria-labelledby="ex-preview-title" aria-live="polite">
+        <h2 id="ex-preview-title">Preview</h2>
+        <p class="ex-hint">Loading…</p>
+      </section>
+    </div>
+    <footer class="ex-statusbar">
+      <span id="ex-status" role="status">Loading…</span>
+      <span>Local saved copy · read only</span>
+    </footer>
+  </main>
+</body>
+</html>

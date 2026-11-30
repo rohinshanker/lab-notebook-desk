@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Notebook Desk</title>
+    <link rel="icon" href="assets/icons/directory_explorer.ico" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="desk.css" />
+    <script type="module" src="desk.js"></script>
+  </head>
+  <body class="desk-body">
+    <main class="window desk" aria-labelledby="desk-title">
+      <div class="title-bar">
+        <img class="icon" src="assets/icons/directory_explorer.ico" alt="" />
+        <h1 class="title-bar-text" id="desk-title">Notebook Desk</h1>
+      </div>
+      <div class="desk-strip">
+        <div class="desk-tabs" id="desk-tabs" role="tablist" aria-label="Open tabs"></div>
+        <button type="button" class="desk-new" id="desk-new" title="New tab" aria-haspopup="dialog" aria-expanded="false" aria-controls="desk-launcher">
+          <span aria-hidden="true">+</span><span class="visually-hidden">New tab</span>
+        </button>
+      </div>
+      <div class="desk-panels" id="desk-panels"></div>
+    </main>
+
+    <section class="window desk-launcher" id="desk-launcher" role="dialog" aria-labelledby="desk-launcher-title" hidden>
+      <div class="title-bar">
+        <img class="icon" src="assets/icons/search_file.ico" alt="" />
+        <h2 class="title-bar-text" id="desk-launcher-title">New tab</h2>
+        <button type="button" class="title-bar-close" id="desk-launcher-close" aria-label="Close new tab"></button>
+      </div>
+      <div class="window-body desk-launcher-body">
+        <label class="desk-find-label" for="desk-find">Find a document by title or record ID</label>
+        <input type="search" id="desk-find" placeholder="Search notebook" autocomplete="off" spellcheck="false" aria-describedby="desk-find-status" />
+        <p class="desk-find-status" id="desk-find-status" role="status"></p>
+        <ul class="desk-results field" id="desk-results" aria-label="Documents"></ul>
+        <div class="desk-launch">
+          <button type="button" id="desk-new-reader"><img class="icon" src="assets/icons/notepad.ico" alt="" />Notebook Reader</button>
+          <button type="button" id="desk-new-cycler"><img class="icon" src="assets/icons/calculator.ico" alt="" />Thermal Cycler</button>
+        </div>
+      </div>
+    </section>
+  </body>
+</html>

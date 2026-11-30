@@ -1,0 +1,41 @@
+/* Pages inside a Notebook Desk tab: the shell supplies the window frame,
+   title and close control, so each page fills its tab without its own. */
+
+.desk-embedded body {
+  min-height: 100dvh;
+  background: var(--surface, #c0c0c0);
+}
+
+.desk-embedded .reader,
+.desk-embedded .ex-window {
+  width: 100%;
+  margin: 0;
+  box-shadow: none;
+}
+
+.desk-embedded .reader {
+  height: 100dvh;
+}
+
+.desk-embedded .reader > .title-bar,
+.desk-embedded .ex-titlebar,
+.desk-embedded .ex-toolbar a[href="/"] {
+  display: none;
+}
+
+.desk-embedded .ex-body {
+  padding: 0;
+  background: var(--surface, #c0c0c0);
+}
+
+@media (min-width: 761px) {
+  .desk-embedded .ex-window {
+    height: 100dvh;
+  }
+}
+
+@media (max-width: 760px) {
+  .desk-embedded .ex-window {
+    min-height: 100dvh;
+  }
+}
