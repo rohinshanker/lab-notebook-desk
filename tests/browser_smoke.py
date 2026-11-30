@@ -1,0 +1,96 @@
+"""Exercise an actual Playwright CLI pull and reader using an intercepted synthetic tenant."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import threading
+from contextlib import contextmanager
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from catalog import Catalog
+from desk import Desk, make_handler
+from tools.benchling_session import session_name
+from workspace import setup_workspace
+
+
+def run(*args, cwd):
+    result = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=45)
+    if result.returncode or result.stdout.startswith("### Error"):
+        raise RuntimeError(f"{args[0]} failed: {result.stderr or result.stdout}")
+    return result.stdout
+
+
+@contextmanager
+def serve(workspace, config):
+    catalog = Catalog(workspace / "snapshots", config["project_id"])
+    app = Desk(catalog, [], ROOT / "public", project=config["project"],
+               local_files=workspace / "files", workspace_id=config["workspace_id"])
+    with ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app, {"127.0.0.1"})) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}"
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+def check(workspace):
+    config_path = workspace / "desk.json"
+    config = setup_workspace(config_path, "Demo workspace", "lib_Demo")
+    record = {"id": "etr_Demo", "name": "Supply inventory", "folder": {"api_identifier": "lib_Demo"},
+              "editURL": "/member/f/etr_Demo-inventory/edit", "entryDays": [
+                  {"title": "Storage", "note": {"noteParts": [{"type": "text", "text": "Shelf A"}]}}]}
+    url = "https://desk-smoke.benchling.com/member/f/etr_Demo-inventory/edit"
+    cli = ["playwright-cli", "-s=" + session_name(workspace)]
+    run(*cli, "open", "about:blank", cwd=workspace)
+    try:
+        mock = """async page => {
+          await page.route("https://desk-smoke.benchling.com/**", route => {
+            const path = new URL(route.request().url()).pathname;
+            return path === "/1/api/entries/etr_Demo"
+              ? route.fulfill({json: RECORD})
+              : route.fulfill({contentType: "text/html", body: "<title>Fixture</title><main>Demo inventory</main>"});
+          });
+          await page.goto(RECORD_URL);
+          return "ready";
+        }""".replace("RECORD_URL", json.dumps(url)).replace("json: RECORD", "json: " + json.dumps(record))
+        run(*cli, "--raw", "run-code", mock, cwd=workspace)
+        pull = [sys.executable, str(ROOT / "desk.py"), "--config", str(config_path), "pull", url]
+        for expected in ("saved", "unchanged"):
+            if not run(*pull, cwd=workspace).startswith(expected + " etr_Demo"):
+                raise RuntimeError("Expected import status " + expected)
+        with serve(workspace, config) as local:
+            script = """async page => {
+              for (const width of [375,768,1280,1440]) {
+                await page.setViewportSize({width, height: 860});
+                await page.goto(BASE + "/#doc/etr_Demo");
+                await page.getByRole("tab", {name:"Explorer"}).waitFor();
+                const frame = page.frameLocator("iframe[src*=reader]");
+                await frame.getByText("Shelf A", {exact:true}).first().waitFor();
+                if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+                  throw Error("Desk overflows the viewport");
+              }
+              await page.goto(BASE + "/file-types.html");
+              await page.locator("img").last().waitFor({state:"attached"});
+              await page.waitForFunction(() => {
+                const images = Array.from(document.images);
+                return images.length >= 51 && images.every(i => i.complete && i.naturalWidth > 0);
+              });
+              return "ok";
+            }""".replace("BASE", json.dumps(local))
+            output = run(*cli, "--raw", "run-code", script, cwd=workspace)
+            if output.strip().strip('"') != "ok":
+                raise RuntimeError("Browser checks did not finish: " + output)
+    finally:
+        run(*cli, "close", cwd=workspace)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as scratch:
+        check(Path(scratch))
+    print("Synthetic authenticated pull, idempotent refresh, reader at four widths and icon gallery passed.")
