@@ -105,7 +105,7 @@ export function restoreTabs(raw, base) {
   for (const entry of saved) {
     const route = entry && typeof entry.url === "string" ? routeFor(entry.url, base) : null;
     if (!route || route.shell) continue;
-    if (entry.kind === "cycler" && entry.url === "cycler.html") {
+    if (entry.kind === "cycler" && route.kind === "figures" && route.url === "cycler.html") {
       tabs[1].url = route.url;
       continue;
     }
