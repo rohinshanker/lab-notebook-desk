@@ -99,6 +99,8 @@ class Workflow(unittest.TestCase):
         self.assertTrue(cfg["project_id"].startswith("local_"))
         self.assertEqual(self.cli("pull", "https://benchling.com/a/etr_Test")[0], 1)
         path = create_workspace(desk.HERE, self.root / "second", "Second", "lib_Test")
+        for bundled in ("docs/figure-creators.md", "public/figure-tools.js", "public/figures.html", "public/cycler.html"):
+            self.assertTrue((path / bundled).is_file(), bundled)
         cfg2 = json.loads((path / "desk.json").read_text())
         self.assertNotEqual(cfg2["workspace_id"], cfg["workspace_id"])
         self.assertTrue((path / ".agents/skills/benchling-sign-in/SKILL.md").is_file())

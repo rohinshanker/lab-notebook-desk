@@ -73,7 +73,7 @@ def create_workspace(source, destination, project, project_id=None):
                 rel = Path(directory) / skill / "SKILL.md"
                 (build / rel).parent.mkdir(parents=True)
                 shutil.copy2(source / rel, build / rel)
-        for rel in ("tools/generate_theme.py", "tools/icons.mjs", "tools/icon-inventory.mjs", "tools/icon-sources.json", "tools/benchling_session.py", "docs/file-icons.md"):
+        for rel in ("tools/icons.mjs", "tools/icon-inventory.mjs", "tools/icon-sources.json", "tools/benchling_session.py", "docs/file-icons.md", "docs/figure-creators.md"):
             item = source / rel
             if item.is_file() and not item.is_symlink():
                 (build / rel).parent.mkdir(exist_ok=True)

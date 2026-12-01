@@ -19,6 +19,4 @@ node tools/icons.mjs check
 node tools/icons.mjs sheet /tmp/notebook-icons.html
 ```
 
-PNG import uses ffmpeg for the 16 and 32 pixel frames. ICO import and the registry commands run with Node. Keep artist and license records in `tools/icon-sources.json`. See the [bundled artwork credits](../public/assets/ATTRIBUTION.md).
-
-To rebuild the shipped set and landscape, run `python3 tools/generate_theme.py` with Pillow installed. The resulting files are distributed with the application, so members do not need Pillow to use the desk.
+PNG import uses ffmpeg for the 16 and 32 pixel frames. ICO import and the registry commands run with Node. The shipped icons are Windows 98 artwork (see the credits). Keep artist and license records for your own in `tools/icon-sources.json`. See the [bundled artwork credits](../public/assets/ATTRIBUTION.md).
