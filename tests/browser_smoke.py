@@ -18,8 +18,8 @@ from tools.benchling_session import session_name
 from workspace import setup_workspace
 
 
-def run(*args, cwd):
-    result = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=45)
+def run(*args, cwd, timeout=45):
+    result = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout)
     if result.returncode or result.stdout.startswith("### Error"):
         raise RuntimeError(f"{args[0]} failed: {result.stderr or result.stdout}")
     return result.stdout
@@ -95,7 +95,7 @@ def check(workspace):
                 raise RuntimeError("Browser checks did not finish: " + output)
             figure_test = (ROOT / "tests/figure-browser.js").read_text(encoding="utf-8")
             script = f"page => ({figure_test})(page, {json.dumps(local)}, {json.dumps(str(workspace))})"
-            if run(*cli, "--raw", "run-code", script, cwd=workspace).strip().strip('"') != "ok":
+            if run(*cli, "--raw", "run-code", script, cwd=workspace, timeout=110).strip().strip('"') != "ok":
                 raise RuntimeError("Figure Creator checks did not finish")
             for width in (1280, 375):
                 png = (workspace / f"download-{width}.png").read_bytes()

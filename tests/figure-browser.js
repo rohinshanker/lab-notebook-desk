@@ -31,7 +31,15 @@ async (driver, base, directory) => {
       if (await frame.locator("#cy-steps li").count()) throw Error("New member received a prefilled program");
       await frame.getByRole("button", {name:"Add temperature step"}).click();
       await frame.getByLabel("Temperature (°C)", {exact:true}).fill("20");
-      await frame.getByLabel("Time (m:ss)", {exact:true}).fill("0:01");
+      const time = frame.getByLabel("Time (seconds or m:ss)", {exact:true});
+      if (await time.getAttribute("inputmode") !== "numeric") throw Error("Time field lost its numeric keyboard");
+      await time.pressSequentially("90"); // digits only, as on a numeric phone keypad
+      await frame.getByText("= 1:30", {exact:true}).waitFor();
+      if (!(await frame.locator("#cy-summary").textContent()).includes("for 1:30."))
+        throw Error("Seconds entry did not reach the program summary");
+      await time.blur();
+      if (await time.inputValue() !== "1:30") throw Error("Seconds entry was not shown as m:ss");
+      await frame.locator('[data-time-for="0"]:not(:empty)').waitFor({state:"detached"});
       await frame.getByRole("button", {name:"Add GOTO"}).click();
       await frame.getByLabel("GOTO step", {exact:true}).fill("1");
       await frame.getByLabel("Extra repeats").fill("19");

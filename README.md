@@ -28,7 +28,7 @@ The repository includes skills for **Benchling sign-in**, **notebook import** an
 
 - **Read** preserves section hierarchy, linked records and horizontally scrollable tables. **Save** downloads a standalone HTML reader. For live phone access, use your existing private route to the computer; phone localhost refers to the phone.
 - **Calculate** enables temporary inputs on supported formula tables for the protocols you choose in `desk.json`. An offline export includes the calculator.
-- **Figure Creator → PCR cycle** starts with a blank program. Enter your own temperatures and holds, then use **Add GOTO** for repeats. A GOTO with 19 extra repeats runs the repeated block 20 times. **Download PNG** saves the complete diagram for insertion into Benchling.
+- **Figure Creator → PCR cycle** starts with a blank program. On a phone, enter hold times in whole seconds. Typing `90` displays `1:30`. You can also enter `m:ss` or `h:mm:ss`. Use **Add GOTO** for repeats. A GOTO with 19 extra repeats runs the repeated block 20 times. **Download PNG** saves the complete diagram for insertion into Benchling.
 - **Source** opens the original record. The included import workflow reads cloud records and writes local snapshots. The curation skill guides the agent through a specifically requested cloud edit and a saved-state check in the original Benchling editor.
 
 [Add a figure tool](docs/figure-creators.md) · [Workspace commands](WORKSPACE.md) · [File icons and authoring tools](docs/file-icons.md) · [Artwork credits](public/assets/ATTRIBUTION.md)

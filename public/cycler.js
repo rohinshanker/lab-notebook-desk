@@ -124,9 +124,10 @@ export function parseDecimal(text, decimals = 1) {
   return pattern.test(s) ? Number(s) : null;
 }
 
-/** "m:ss" or "h:mm:ss" -> seconds; null if malformed. */
+/** Whole seconds ("90"), "m:ss" or "h:mm:ss" -> seconds; null if malformed. */
 export function parseDuration(text) {
   const s = String(text ?? "").trim();
+  if (/^\d{1,6}$/.test(s)) return Number(s);
   let m = /^(\d{1,4}):([0-5]\d)$/.exec(s);
   if (m) return Number(m[1]) * 60 + Number(m[2]);
   m = /^(\d{1,2}):([0-5]\d):([0-5]\d)$/.exec(s);
@@ -191,7 +192,7 @@ export function validate(draft) {
       } else {
         seconds = parseDuration(s.time);
         if (seconds === null || seconds < LIMITS.seconds[0] || seconds > LIMITS.seconds[1]) {
-          fail(`steps.${i}.time`, `${where}: time must be m:ss or h:mm:ss, from 0:01 to 99:59:59.`);
+          fail(`steps.${i}.time`, `${where}: time must be seconds (90), m:ss (1:30) or h:mm:ss, from 0:01 to 99:59:59.`);
           seconds = null;
         }
       }
@@ -656,7 +657,7 @@ export function draw(ctx, lay, { selected = -1 } = {}) {
 
 export const MIN_SCREEN_SCALE = 0.8;
 export const MAX_SCREEN_SCALE = 1.4;
-const FIELD_LABELS = { temp: "Temperature (°C)", time: "Time (m:ss)", target: "GOTO step", repeats: "Extra repeats" };
+const FIELD_LABELS = { temp: "Temperature (°C)", time: "Time (seconds or m:ss)", target: "GOTO step", repeats: "Extra repeats" };
 
 /** Wires the editor page. `root` is the document; returns a small test handle. */
 export function createCycler(root = document, { storage = localStorage, devicePixelRatio = window.devicePixelRatio || 1 } = {}) {
@@ -757,13 +758,17 @@ export function createCycler(root = document, { storage = localStorage, devicePi
         forever.type = "checkbox";
         forever.checked = s.forever;
         forever.dataset.path = `steps.${i}.forever`;
-        const time = input(`steps.${i}.time`, s.time, { placeholder: "m:ss", inputMode: "numeric", disabled: s.forever });
+        const time = input(`steps.${i}.time`, s.time, { placeholder: "90 or 1:30", inputMode: "numeric", disabled: s.forever });
+        const timeAs = root.createElement("span");
+        timeAs.className = "cy-time-as";
+        timeAs.dataset.timeFor = String(i);
         const foreverLabel = root.createElement("label");
         foreverLabel.className = "cy-check";
         foreverLabel.append(forever, root.createTextNode(" Forever"));
         fields.append(
           labeled(FIELD_LABELS.temp, input(`steps.${i}.temp`, s.temp, { inputMode: "decimal", placeholder: "°C" })),
           labeled(FIELD_LABELS.time, time),
+          timeAs,
           foreverLabel,
         );
       } else {
@@ -804,6 +809,12 @@ export function createCycler(root = document, { storage = localStorage, devicePi
     for (const el of root.querySelectorAll("[data-passes-for]")) {
       const s = program.steps[Number(el.dataset.passesFor)];
       el.textContent = s && s.repeats !== null ? `= ${s.repeats + 1} passes total` : "";
+    }
+    for (const el of root.querySelectorAll("[data-time-for]")) {
+      const i = Number(el.dataset.timeFor);
+      const seconds = program.steps[i]?.seconds;
+      const typed = String(draft.steps[i]?.time ?? "").trim();
+      el.textContent = Number.isFinite(seconds) && typed !== formatDuration(seconds) ? `= ${formatDuration(seconds)}` : "";
     }
     for (const li of ui.steps.children) li.classList.toggle("cy-selected", Number(li.dataset.index) === selected);
     ui.png.disabled = errors.length > 0;
@@ -882,7 +893,14 @@ export function createCycler(root = document, { storage = localStorage, devicePi
     const path = e.target.dataset?.path;
     if (!path) return;
     const i = Number(path.split(".")[1]);
-    if (path.endsWith(".kind")) edit(changeKind(draft, i, e.target.value), { rerender: true, focusPath: `steps.${i}.${e.target.value === "goto" ? "target" : "temp"}` });
+    if (path.endsWith(".time")) {
+      // Settle a bare seconds entry such as "90" into its canonical "1:30".
+      const seconds = parseDuration(e.target.value);
+      if (seconds !== null && seconds >= LIMITS.seconds[0] && seconds <= LIMITS.seconds[1]) {
+        e.target.value = formatDuration(seconds);
+        edit(setField(path, e.target.value));
+      }
+    } else if (path.endsWith(".kind")) edit(changeKind(draft, i, e.target.value), { rerender: true, focusPath: `steps.${i}.${e.target.value === "goto" ? "target" : "temp"}` });
     else if (path.endsWith(".forever")) edit(setField(path, e.target.checked), { rerender: true, focusPath: path });
   });
 
