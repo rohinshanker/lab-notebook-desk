@@ -1,0 +1,46 @@
+.figures-window {
+  max-width: 550px;
+  margin: clamp(12px, 9vh, 80px) auto;
+}
+.figures-window h1 {
+  margin: 0;
+  font-size: 11px;
+}
+#figure-tools {
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+}
+.figure-tool {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  color: var(--text-color);
+  text-decoration: none;
+}
+.figure-tool img {
+  flex: none;
+  image-rendering: pixelated;
+}
+.figure-tool strong {
+  display: block;
+  color: var(--dialog-blue);
+  font-size: 14px;
+}
+.figure-description {
+  display: block;
+  margin-top: 5px;
+  font: 14px/1.45 var(--font-body);
+}
+.figure-tool:hover,
+.figure-tool:focus-visible {
+  background: var(--select-bg);
+  color: var(--select-fg);
+}
+.figure-tool:hover strong,
+.figure-tool:focus-visible strong { color: inherit; }
+.figure-tool:focus-visible { outline-color: var(--select-fg); }
+@media (max-width: 600px) {
+  .figures-window { margin: 12px 8px; }
+}

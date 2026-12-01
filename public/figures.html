@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Figure Creator</title>
+  <link rel="icon" href="assets/icons/paint_file.ico">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="figures.css">
+  <script src="embed.js"></script>
+  <script type="module" src="figures.js"></script>
+</head>
+<body>
+  <main class="window figures-window" aria-labelledby="figures-title">
+    <header class="title-bar">
+      <img class="icon" src="assets/icons/paint_file.ico" alt="">
+      <h1 id="figures-title" class="title-bar-text">Figure Creator</h1>
+    </header>
+    <div class="window-body">
+      <ul id="figure-tools" class="field" aria-label="Figure tools"></ul>
+    </div>
+  </main>
+  <template id="figure-tool">
+    <li><a class="figure-tool">
+      <img alt="" width="32" height="32">
+      <span><strong></strong><span class="figure-description"></span></span>
+    </a></li>
+  </template>
+</body>
+</html>

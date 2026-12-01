@@ -5,23 +5,25 @@
 //   "" or #files -> Explorer (pinned first tab, the default)
 //   #doc/<id>    -> a reader tab for that record
 //   #reader      -> a reader tab on the library's first document
-//   #cycler      -> the thermal cycler tab
+//   #figures or #figures/<tool> -> pinned Figure Creator and its editors
+//   #cycler -> legacy shortcut for the PCR cycle editor
 // The open tabs persist in sessionStorage, so a refresh restores them and a
-// new browser session starts with Explorer alone. Pages inside tabs reach the
+// new browser session opens Explorer with Figure Creator beside it. Pages inside tabs reach the
 // shell through embed.js and window.deskShell.
 
 import { iconImage } from "./file-types.js";
 
-export const PAGES = { explorer: "explorer.html", reader: "reader.html", cycler: "cycler.html" };
+import { figureTools } from "./figure-tools.js";
 import { workspaceStorageKey } from "./workspace-storage.js";
 
+export const PAGES = { explorer: "explorer.html", reader: "reader.html", figures: "figures.html" };
 export const STORAGE_KEY = workspaceStorageKey("notebook-desk:tabs");
 export const LIBRARY_URL = "api/library";
-const LABELS = { explorer: "Explorer", reader: "Notebook Reader", cycler: "Thermal Cycler" };
+const LABELS = { explorer: "Explorer", reader: "Notebook Reader", figures: "Figure Creator" };
 const ICONS = {
   explorer: "assets/icons/directory_explorer.ico",
   reader: "assets/icons/notepad.ico",
-  cycler: "assets/icons/calculator.ico",
+  figures: "assets/icons/paint_file.ico",
 };
 const READER_TITLE_SUFFIX = / - Notebook Reader$/;
 const MAX_RESULTS = 50;
@@ -62,20 +64,27 @@ export function routeFor(href, base) {
   if (name === "" || name === "index.html") {
     if (id !== null) return { kind: "reader", url: docUrl(id), id, shell: true };
     if (url.hash === "#reader") return { kind: "reader", url: PAGES.reader, id: null, shell: true };
-    if (url.hash === "#cycler") return { kind: "cycler", url: PAGES.cycler, id: null, shell: true };
+    if (url.hash === "#cycler" || url.hash === "#figures" || url.hash.startsWith("#figures/")) {
+      const slug = url.hash === "#cycler" ? "pcr-cycle" : url.hash.slice("#figures/".length);
+      const tool = figureTools.find((item) => item.id === slug);
+      return { kind: "figures", url: tool?.page || PAGES.figures, id: null, shell: true };
+    }
     return { kind: "explorer", url: null, id: null, shell: true };
   }
   const rest = url.search + url.hash;
   if (name === PAGES.explorer) return { kind: "explorer", url: url.search ? name + url.search : null, id: null, shell: false };
   if (name === PAGES.reader) return { kind: "reader", url: name + rest, id, shell: false };
-  if (name === PAGES.cycler) return { kind: "cycler", url: name + rest, id: null, shell: false };
+  if (name === PAGES.figures || figureTools.some((tool) => tool.page === name))
+    return { kind: "figures", url: name, id: null, shell: false };
   return null;
 }
 
 /** The shell hash that reopens a tab of `kind` showing record `id`. */
-export function hashFor(kind, id) {
+export function hashFor(kind, id, page) {
   if (kind === "reader") return id === null ? "#reader" : `#doc/${encodeURIComponent(id)}`;
-  return kind === "cycler" ? "#cycler" : "";
+  if (kind !== "figures") return "";
+  const tool = figureTools.find((item) => item.page === page);
+  return tool ? `#figures/${tool.id}` : "#figures";
 }
 
 /** Tab label from a reader page title ("<doc> - Notebook Reader"). */
@@ -83,7 +92,7 @@ export function readerLabel(title) {
   return (title || "").replace(READER_TITLE_SUFFIX, "").trim() || LABELS.reader;
 }
 
-/** Parses saved tabs [{kind, url, label, docKind?}], keeping Explorer first and dropping anything invalid. */
+/** Parses saved tabs [{kind, url, label, docKind?}], keeping the two pinned tabs first and dropping anything invalid. */
 export function restoreTabs(raw, base) {
   let saved = [];
   try {
@@ -91,13 +100,19 @@ export function restoreTabs(raw, base) {
   } catch {
     saved = [];
   }
-  const tabs = [{ kind: "explorer", url: PAGES.explorer }];
+  const tabs = [{ kind: "explorer", url: PAGES.explorer }, { kind: "figures", url: PAGES.figures }];
   if (!Array.isArray(saved)) return tabs;
   for (const entry of saved) {
     const route = entry && typeof entry.url === "string" ? routeFor(entry.url, base) : null;
-    if (!route || route.shell || route.kind !== entry.kind) continue;
+    if (!route || route.shell) continue;
+    if (entry.kind === "cycler" && entry.url === "cycler.html") {
+      tabs[1].url = route.url;
+      continue;
+    }
+    if (route.kind !== entry.kind) continue;
     if (route.kind === "explorer") tabs[0].url = route.url || PAGES.explorer;
-    else if (route.kind !== "cycler" || !tabs.some((tab) => tab.kind === "cycler")) {
+    else if (route.kind === "figures") tabs[1].url = route.url;
+    else {
       const tab = { kind: route.kind, url: route.url, label: typeof entry.label === "string" ? entry.label : "" };
       if (route.kind === "reader" && typeof entry.docKind === "string" && entry.docKind) tab.docKind = entry.docKind;
       tabs.push(tab);
@@ -139,7 +154,6 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     findStatus: $("desk-find-status"),
     results: $("desk-results"),
     newReader: $("desk-new-reader"),
-    newCycler: $("desk-new-cycler"),
   };
   const tabs = [];
   let active = null;
@@ -231,7 +245,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     if (tab.close) tab.close.setAttribute("aria-label", `Close ${tab.label}`);
     if (tab === active) {
       root.title = `${tab.label} · Notebook Desk`;
-      const hash = hashFor(tab.kind, currentId(tab));
+      const hash = hashFor(tab.kind, currentId(tab), currentUrl(tab));
       if (hash !== location.hash) history.replaceState(history.state, "", location.pathname + location.search + hash);
     }
     save();
@@ -280,7 +294,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
       tab.text,
     );
     tab.item = el("div", { className: `desk-tab desk-tab-${kind}`, role: "presentation" }, tab.button);
-    if (kind !== "explorer") {
+    if (kind === "reader") {
       tab.button.setAttribute("aria-keyshortcuts", "Delete");
       tab.close = el("button", { type: "button", className: "desk-tab-close", tabIndex: -1, title: "Close tab (Delete)" });
       tab.close.addEventListener("click", () => closeTab(tab));
@@ -336,7 +350,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     }
   }
 
-  /** Shows a route: Explorer and the cycler are single tabs; a record already open is reused. */
+  /** Reuse each pinned tab and any open reader already showing the requested record. */
   function openRoute(route, { source = null, background = false } = {}) {
     const explorer = tabs[0];
     if (route.kind === "explorer") {
@@ -344,14 +358,22 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
       activate(explorer, false);
       return explorer;
     }
+    if (route.kind === "figures") {
+      const figures = tabs[1];
+      if (route.url !== currentUrl(figures)) {
+        figures.url = route.url;
+        figures.loaded = false;
+        figures.frame.src = route.url;
+      }
+      if (background) save();
+      else activate(figures, false);
+      return figures;
+    }
     if (route.kind === "reader" && source?.kind === "reader" && !background) {
       navigate(source, route.url, true);
       return source;
     }
-    let tab =
-      route.kind === "cycler"
-        ? tabs.find((t) => t.kind === "cycler")
-        : tabs.find((t) => t.kind === "reader" && currentId(t) === route.id);
+    let tab = tabs.find((t) => t.kind === "reader" && currentId(t) === route.id);
     if (!tab) tab = addTab(route.kind, route.url);
     if (background) save();
     else activate(tab, false);
@@ -386,7 +408,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     if (event.key in moves) {
       event.preventDefault();
       activate(tabs[moves[event.key]], true);
-    } else if (event.key === "Delete" && index > 0) {
+    } else if (event.key === "Delete" && tabs[index].close) {
       event.preventDefault();
       closeTab(tabs[index]);
     }
@@ -492,10 +514,6 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     ui.newReader.addEventListener("click", () => {
       hideLauncher(false);
       activate(addTab("reader", PAGES.reader), true);
-    });
-    ui.newCycler.addEventListener("click", () => {
-      hideLauncher(false);
-      activate(openRoute(routeFor(PAGES.cycler, location.href)), true);
     });
     root.addEventListener("pointerdown", (event) => {
       if (launcherOpen() && !ui.launcher.contains(event.target) && !ui.add.contains(event.target)) hideLauncher(false);

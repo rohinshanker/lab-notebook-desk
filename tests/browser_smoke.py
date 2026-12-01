@@ -1,6 +1,7 @@
 """Exercise an actual Playwright CLI pull and reader using an intercepted synthetic tenant."""
 
 import json
+import struct
 import subprocess
 import sys
 import tempfile
@@ -92,6 +93,14 @@ def check(workspace):
             output = run(*cli, "--raw", "run-code", script, cwd=workspace)
             if output.strip().strip('"') != "ok":
                 raise RuntimeError("Browser checks did not finish: " + output)
+            figure_test = (ROOT / "tests/figure-browser.js").read_text(encoding="utf-8")
+            script = f"page => ({figure_test})(page, {json.dumps(local)}, {json.dumps(str(workspace))})"
+            if run(*cli, "--raw", "run-code", script, cwd=workspace).strip().strip('"') != "ok":
+                raise RuntimeError("Figure Creator checks did not finish")
+            for width in (1280, 375):
+                png = (workspace / f"download-{width}.png").read_bytes()
+                if png[:16] != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" or min(struct.unpack(">II", png[16:24])) < 400:
+                    raise RuntimeError(f"Invalid figure PNG at viewport {width}")
     finally:
         run(*cli, "close", cwd=workspace)
 
@@ -99,4 +108,4 @@ def check(workspace):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as scratch:
         check(Path(scratch))
-    print("Synthetic authenticated pull, idempotent refresh, reader at four widths and icon gallery passed.")
+    print("Synthetic authenticated pull, idempotent refresh, reader at four widths and icon gallery passed. Figure Creator passed desktop and phone PNG export checks.")
