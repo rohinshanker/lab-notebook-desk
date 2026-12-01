@@ -242,3 +242,8 @@ input[aria-invalid="true"] {
     display: none;
   }
 }
+
+.cy-time-as:not(:empty) {
+  font-weight: bold;
+  min-width: 4.5em;
+}
