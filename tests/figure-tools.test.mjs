@@ -30,7 +30,7 @@ test("restore always pins both tabs, converting old cyclers without duplicating 
   for (const raw of [null, "{", "null", "[]"]) assert.deepEqual(restoreTabs(raw, base), pinned);
   const saved = [
     { kind: "reader", url: "reader.html#doc/demo", label: "My note", docKind: "Note" },
-    { kind: "cycler", url: "cycler.html" }, { kind: "cycler", url: "cycler.html" },
+    { kind: "cycler", url: "cycler.html?run=2" }, { kind: "cycler", url: "explorer.html" },
     { kind: "figures", url: "explorer.html" }, { kind: "explorer", url: "explorer.html?path=g" },
   ];
   const expected = [{kind:"explorer",url:"explorer.html?path=g"}, {kind:"figures",url:"cycler.html"}, saved[0]];
