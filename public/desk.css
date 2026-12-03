@@ -30,7 +30,13 @@
   min-width: 0;
   padding-top: 2px;
   overflow-x: auto;
-  scrollbar-width: thin;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+/* Keep horizontal scrolling for crowded strips without covering their labels. */
+.desk-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .desk-tab {
@@ -40,17 +46,17 @@
   align-items: center;
   gap: 2px;
   max-width: 230px;
-  min-height: 21px;
+  min-height: 24px;
   padding: 1px 4px 1px 2px;
   background: var(--surface);
-  box-shadow: inset 1px 1px var(--button-highlight), inset -1px 0 var(--window-frame), inset -2px 0 var(--button-shadow);
+  --tab-top: var(--button-highlight);
+  box-shadow: inset 0 2px var(--tab-top), inset 1px 1px var(--button-highlight),
+    inset -1px 0 var(--window-frame), inset -2px 0 var(--button-shadow);
 }
 
 .desk-tab:has([aria-selected="true"]) {
-  z-index: 1;
-  min-height: 24px;
-  margin: 0 -2px -2px;
-  padding-bottom: 3px;
+  --tab-top: var(--dialog-blue);
+  background: var(--button-face);
 }
 
 .desk-tab-button {
@@ -67,10 +73,6 @@
 
 .desk-tab-button:focus-visible {
   outline-offset: -1px;
-}
-
-.desk-tab-button[aria-selected="true"] .desk-tab-label {
-  font-weight: 700;
 }
 
 .desk-tab-label {
@@ -224,10 +226,6 @@
 @media (pointer: coarse) {
   .desk-tab {
     min-height: 32px;
-  }
-
-  .desk-tab:has([aria-selected="true"]) {
-    min-height: 35px;
   }
 
   .desk-tab-button {

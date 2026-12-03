@@ -79,6 +79,13 @@ def check(workspace):
                 await page.getByRole("tab", {name:"Explorer"}).waitFor();
                 const frame = page.frameLocator("iframe[src*=reader]");
                 await frame.getByText("Shelf A", {exact:true}).first().waitFor();
+                await page.evaluate(() => document.fonts.ready);
+                const geometry = () => page.locator(".desk-tab, #desk-new").evaluateAll(nodes =>
+                  nodes.map(n => [n.offsetLeft, n.offsetTop, n.offsetWidth, n.offsetHeight]));
+                const before = await geometry();
+                await page.getByRole("tab", {name:"Explorer", exact:true}).click();
+                if (JSON.stringify(before) !== JSON.stringify(await geometry()))
+                  throw Error("Switching tabs changed their layout at width " + width);
                 if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
                   throw Error("Desk overflows the viewport");
               }
