@@ -8,10 +8,11 @@
 // rawGrid is a rectangular array of rows of literal cell strings; a cell that
 // starts with "=" is a formula. Supported: A1 references (case-insensitive,
 // optional $), + - * /, unary minus, parentheses, numbers, "quoted" strings,
-// SUM(values and ranges, endpoints in any order) and CONCATENATE. Blank cells
-// count as 0 (and "" in CONCATENATE). Anything else, circular references,
-// division by zero, text used as a number and invalid typed numbers show an
-// error code instead of a value.
+// SUM(values and ranges, endpoints in any order) and CONCATENATE. A blank cell
+// counts as 0 in SUM and on its own, and as "" in CONCATENATE. Under an
+// arithmetic operator it is an error, as in Benchling. Anything else, circular
+// references, division by zero, text used as a number and invalid typed
+// numbers show an error code instead of a value.
 //
 // All code lives in createSheetKit(), which uses nothing from module scope, so
 // offlineSheetScript() can ship the same source in a standalone saved page.
@@ -21,10 +22,10 @@ function createSheetKit() {
 
   const BLANK = Object.freeze({ blank: true });
   const NUMBER_TEXT = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
-  // Error codes: #DIV/0! division by zero, #VALUE! text used as a number or a
-  // misplaced range, #REF! reference outside the table, #CYCLE! circular
-  // reference, #NAME? unsupported syntax or function, #NUM! invalid typed
-  // number or non-finite result.
+  // Error codes: #DIV/0! division by zero, #VALUE! text or a blank cell used
+  // as a number or a misplaced range, #REF! reference outside the table,
+  // #CYCLE! circular reference, #NAME? unsupported syntax or function, #ERROR!
+  // formula that ends early, #NUM! invalid typed number or non-finite result.
   // `root` names the originating problem ("B10: …") so dependents can be
   // grouped by cause; it is filled in where the problem first appears.
   class SheetError extends Error {
@@ -120,6 +121,7 @@ function createSheetKit() {
         i += m[0].length;
         continue outer;
       }
+      if (src[i] === '"') throw new SheetError("#ERROR!", "Formula ends early");
       throw new SheetError("#NAME?", `Unsupported character “${src[i]}”`);
     }
     return tokens;
@@ -131,9 +133,13 @@ function createSheetKit() {
     let pos = 0;
     const peek = () => tokens[pos];
     const isOp = (v) => peek()?.type === "op" && peek().value === v;
+    const next = () => {
+      if (pos >= tokens.length) throw new SheetError("#ERROR!", "Formula ends early");
+      return tokens[pos++];
+    };
     const expect = (v) => {
-      if (!isOp(v)) throw new SheetError("#NAME?", `Expected “${v}”`);
-      pos++;
+      const tok = next();
+      if (tok.type !== "op" || tok.value !== v) throw new SheetError("#NAME?", `Expected “${v}”`);
     };
 
     function refNode(text) {
@@ -154,20 +160,19 @@ function createSheetKit() {
     }
     function unary() {
       if (isOp("-")) { pos++; return { t: "neg", x: unary() }; }
-      if (isOp("+")) { pos++; return unary(); }
+      if (isOp("+")) { pos++; return { t: "pos", x: unary() }; }
       return primary();
     }
     function primary() {
-      const tok = tokens[pos++];
-      if (!tok) throw new SheetError("#NAME?", "Formula ends early");
+      const tok = next();
       if (tok.type === "num") return { t: "num", v: tok.value };
       if (tok.type === "str") return { t: "str", v: tok.value };
       if (tok.type === "ref") {
         const a = refNode(tok.value);
         if (!isOp(":")) return a;
         pos++;
-        const end = tokens[pos++];
-        if (end?.type !== "ref") throw new SheetError("#NAME?", "A range needs two cell references");
+        const end = next();
+        if (end.type !== "ref") throw new SheetError("#NAME?", "A range needs two cell references");
         return { t: "range", a, b: refNode(end.value) };
       }
       if (tok.type === "name") {
@@ -279,10 +284,10 @@ function createSheetKit() {
       }
     }
 
-    function asNumber(v, what) {
-      if (v === BLANK) return 0;
+    function asNumber(v, what, blankIsZero = false) {
       if (typeof v === "number") return v;
-      throw new SheetError("#VALUE!", `${what} is text, not a number`);
+      if (v === BLANK && blankIsZero) return 0;
+      throw new SheetError("#VALUE!", `${what} is ${v === BLANK ? "blank" : "text"}, not a number`);
     }
 
     function rangeValues(node) {
@@ -306,6 +311,8 @@ function createSheetKit() {
           return refValue(node);
         case "range":
           throw new SheetError("#VALUE!", "A range can only be used inside SUM");
+        case "pos":
+          return asNumber(evalNode(node.x), describe(node.x));
         case "neg":
           return -asNumber(evalNode(node.x), describe(node.x));
         case "bin": {
@@ -327,9 +334,9 @@ function createSheetKit() {
         let total = 0;
         for (const arg of node.args) {
           if (arg.t === "range") {
-            for (const [name, v] of rangeValues(arg)) total += asNumber(v, name);
+            for (const [name, v] of rangeValues(arg)) total += asNumber(v, name, true);
           } else {
-            total += asNumber(evalNode(arg), describe(arg));
+            total += asNumber(evalNode(arg), describe(arg), true);
           }
         }
         return total;

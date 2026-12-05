@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import desk
-from catalog import Catalog, sections_for, source_url
+from catalog import Catalog, cell_value, fixed_text, number_text, sections_for, source_url, table_evaluation, table_parts
 from records import checked_record, fetch_record, store_record, target
 from workspace import create_workspace, setup_workspace
 
@@ -19,6 +19,141 @@ def sample():
     return {"id": "etr_Test", "name": "Inventory", "folder": {"api_identifier": "lib_Test"},
             "editURL": "/member/f/etr_Test-inventory/edit",
             "entryDays": [{"title": "Shelves", "note": {"noteParts": [{"type": "text", "text": "Box A"}]}}]}
+
+
+def evaluated(value, error=False):
+    """One cell of a Benchling evaluation snapshot."""
+    cell = {"value": {"type": "NUMBER" if type(value) in (int, float) else "STRING", "rawValue": value}, "locked": False}
+    return dict(cell, error={"type": "Value error", "message": "Operator * does not support ''."}) if error else cell
+
+
+class FormulaTables(unittest.TestCase):
+    def test_formulas_show_the_evaluation_benchling_saved(self):
+        eight = {"cachedValue": "8", "cachedTypedValue": {"type": "NUMBER", "rawValue": 8}}
+        table = {"name": "Mix", "table": [
+            [{"text": "10", "precision": 3}, {"text": "=A1/3", "precision": 2}, {"text": "=A1/3"}, {"text": "=A1*2"}],
+            [{"text": ""}, {"text": "=A2*2", "precision": 4}, {"text": "=CONCATENATE(A1, \" µL\")"}, {"text": "=A2"}],
+            [{"text": "=A1", **eight}, {"text": "=A1", "precision": 2, **eight}, {"text": "="}, {"text": "=A1-A1"}],
+            [{"text": "=A9*2", "precision": 2, **eight}, {"text": "=A9*3"}, {"text": "=A9"}, {"text": "#VALUE!"}]]}
+        record = {"id": "prt_Mix", "noteRuntimeSnapshot": {"evaluationSnapshot": {"Mix": [
+            [evaluated(10), evaluated(10 / 3), evaluated(10 / 3), evaluated(20)],
+            [evaluated(""), evaluated("#VALUE!", error=True), evaluated("10 µL"), evaluated("")],
+            [evaluated(10), evaluated(10), evaluated("="), evaluated(-0.0)],
+            [evaluated("#VALUE!", error=True), evaluated(3, error=True), evaluated("#ERROR!"), evaluated("#VALUE!")]]}},
+                  "steps": [{"table": table}]}
+        section = sections_for(record)[0]
+        self.assertEqual(section["lines"], ["10.000  |  3.33  |  3.3333333333  |  20", "  |  #VALUE!  |  10 µL  |  ", "10  |  10.00  |  =  |  0",
+                                            "#VALUE!  |  #VALUE!  |  #ERROR!  |  #VALUE!"])
+        block = section["blocks"][0]
+        self.assertEqual([row["cells"] for row in block["rows"]], [
+            [{"text": "10.000"}, {"text": "3.33", "formula": "=A1/3"}, {"text": "3.3333333333", "formula": "=A1/3"},
+             {"text": "20", "formula": "=A1*2"}],
+            [{"text": ""}, {"text": "#VALUE!", "formula": "=A2*2", "error": True},
+             {"text": "10 µL", "formula": "=CONCATENATE(A1, \" µL\")"}, {"text": "", "formula": "=A2"}],
+            [{"text": "10", "formula": "=A1"}, {"text": "10.00", "formula": "=A1"}, {"text": "="}, {"text": "0", "formula": "=A1-A1"}],
+            [{"text": "#VALUE!", "formula": "=A9*2", "error": True}, {"text": "#VALUE!", "formula": "=A9*3", "error": True},
+             {"text": "#ERROR!", "formula": "=A9", "error": True}, {"text": "#VALUE!"}]],
+            "the evaluation outranks a differing cell cache, with or without a precision; a saved error never shows a number")
+        self.assertNotIn("rawGrid", block, "nothing is left for the reader to compute")
+        self.assertEqual(sections_for(record, calculator=True)[0]["blocks"][0]["rawGrid"][1], ["", "=A2*2", '=CONCATENATE(A1, " µL")', "=A2"])
+        note = {"id": "etr_Mix", "noteRuntimeSnapshot": record["noteRuntimeSnapshot"],
+                "entryDays": [{"note": {"noteParts": [{"type": "text", "text": "Mix"}, {"type": "table", "table": table}]}}]}
+        self.assertEqual(sections_for(note)[0]["blocks"][1]["rows"], block["rows"], "notes read the same evaluation")
+
+    def test_the_cell_cache_stands_in_for_a_missing_evaluation(self):
+        nine = {"cachedValue": "9.999", "cachedTypedValue": {"type": "NUMBER", "rawValue": 9.999}}
+        scientific = {"cachedValue": "1e+7", "cachedTypedValue": {"type": "SCIENTIFIC", "rawValue": 10000000}}
+        table = {"name": "Mix", "table": [[{"text": "=A9", **nine}, {"text": "=A9", "precision": 1, **nine}, {"text": "=A9", "cachedValue": "ten"},
+                                           {"text": "=A9", "precision": 2, **scientific}, {"text": "=A9", "cachedValue": "#VALUE!"},
+                                           {"text": "=A9", "cachedValue": ""}, {"text": "1e7", "precision": 2, **scientific}]]}
+        expected = [{"text": "9.999", "formula": "=A9"}, {"text": "10.0", "formula": "=A9"}, {"text": "ten", "formula": "=A9"},
+                    {"text": "1e+7", "formula": "=A9"}, {"text": "#VALUE!", "formula": "=A9", "error": True},
+                    {"text": "=A9 (formula, see original)", "formula": "=A9", "uncachedFormula": True}, {"text": "1e7"}]
+        self.assertEqual(table_parts(table)[1]["rows"][0]["cells"], expected)
+        typed = [[{"value": cell.get("cachedTypedValue", {"type": "STRING", "rawValue": 4})} for cell in table["table"][0]]]
+        typed[0][2:6] = [{"value": {"type": "STRING", "rawValue": "ten"}}, typed[0][3], {"value": {"type": "NUMBER", "rawValue": True}},
+                         {"value": {"type": "NUMBER", "rawValue": 2 ** 1100}}]
+        self.assertEqual(table_parts(table, evaluation=typed)[1]["rows"][0]["cells"], expected,
+                         "an evaluation without a usable result falls back to the cached text")
+        unusable = {"value": {"type": "NUMBER", "rawValue": None}}
+        self.assertEqual(table_parts(table, evaluation=[[unusable] * 7])[1]["rows"][0]["cells"], expected,
+                         "an unusable evaluation leaves the whole cell cache in charge, its typed number first")
+        uncached = {"name": "Mix", "table": [[{"text": "=A9", "precision": 2, "cachedTypedValue": {"type": "NUMBER", "rawValue": 8}},
+                                              {"text": "=A9", "cachedTypedValue": {"type": "NUMBER", "rawValue": 8}}]]}
+        for evaluation in (None, [[unusable] * 2]):
+            self.assertEqual(table_parts(uncached, evaluation=evaluation)[1]["rows"][0]["cells"],
+                             [{"text": "8.00", "formula": "=A9"}, {"text": "8", "formula": "=A9"}], "a typed cache needs no cached text")
+        self.assertEqual(table_parts(uncached, evaluation=[[evaluated("ten")] * 2])[1]["rows"][0]["cells"],
+                         [{"text": "ten", "formula": "=A9"}] * 2, "saved text outranks a cached number")
+        twice = {"id": "prt_Twice", "noteRuntimeSnapshot": {"evaluationSnapshot": {"Mix": [[evaluated(2), evaluated(4)]]}},
+                 "steps": [{"table": {"name": "Mix", "table": [[{"text": first}, {"text": "=A1*2"}]]}} for first in ("2", "3")]}
+        unsaved = {"text": "=A1*2 (formula, see original)", "formula": "=A1*2", "uncachedFormula": True}
+        self.assertEqual([block["rows"][0]["cells"][1] for block in sections_for(twice)[0]["blocks"]], [unsaved, unsaved],
+                         "one saved evaluation cannot belong to two tables of the same name")
+        days = {"id": "etr_Twice", "noteRuntimeSnapshot": twice["noteRuntimeSnapshot"], "entryDays": [
+            {"note": {"noteParts": [{"type": "table", "table": step["table"]}]}} for step in twice["steps"]]}
+        self.assertEqual([section["blocks"][0]["rows"][0]["cells"][1] for section in sections_for(days)], [unsaved, unsaved])
+        once = dict(twice, steps=twice["steps"][:1])
+        self.assertEqual(sections_for(once)[0]["blocks"][0]["rows"][0]["cells"][1], {"text": "4", "formula": "=A1*2"})
+
+    def test_saved_error_results_are_marked_without_an_error_entry(self):
+        results = ["#ERROR!", "#VALUE!", "#DIV/0!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#1", "# VALUE!", "#value!", "#VALUE! ", "ok #VALUE!", "#"]
+        table = {"name": "T", "table": [[{"text": "=A9", "cachedValue": result} for result in results]]}
+        cells = table_parts(table)[1]["rows"][0]["cells"]
+        self.assertEqual([cell["text"] for cell in cells], results)
+        self.assertEqual([cell.get("error", False) for cell in cells], [True] * 7 + [False] * 6)
+        evaluation = [[{"value": {"type": "STRING", "rawValue": result}} for result in results]]
+        self.assertEqual([cell.get("error", False) for cell in table_parts({"name": "T", "table": [[{"text": "=A9"}] * len(results)]},
+                                                                           evaluation=evaluation)[1]["rows"][0]["cells"]], [True] * 7 + [False] * 6)
+        self.assertEqual(table_parts({"table": [[{"text": "#VALUE!"}]]})[1]["rows"][0]["cells"], [{"text": "#VALUE!"}], "typed text is not an error")
+
+    def test_unusable_evaluations_leave_formulas_for_the_reader(self):
+        table = {"name": "Mix", "table": [[{"text": "2"}, {"text": "=A1*2", "precision": 1}, {"text": "=A1*3", "precision": 21}]]}
+        expected = [{"text": "2"}, {"text": "=A1*2 (formula, see original)", "formula": "=A1*2", "uncachedFormula": True, "precision": 1},
+                    {"text": "=A1*3 (formula, see original)", "formula": "=A1*3", "uncachedFormula": True}]
+        good = [[evaluated(2), evaluated(4), evaluated(6)]]
+        self.assertEqual(table_evaluation({"noteRuntimeSnapshot": {"evaluationSnapshot": {"Mix": good}}}, table), good)
+        for snapshot in (None, "x", {}, {"evaluationSnapshot": "x"}, {"evaluationSnapshot": {"Other": good}},
+                         {"evaluationSnapshot": {"Mix": "x"}}, {"evaluationSnapshot": {"Mix": good + good}},
+                         {"evaluationSnapshot": {"Mix": [good[0][:2]]}}, {"evaluationSnapshot": {"Mix": ["abc"]}}):
+            record = {"id": "prt_Mix", "noteRuntimeSnapshot": snapshot, "steps": [{"table": table}]}
+            self.assertIsNone(table_evaluation(record, table), snapshot)
+            block = sections_for(record)[0]["blocks"][0]
+            self.assertEqual(block["rows"][0]["cells"], expected, snapshot)
+            self.assertEqual((block["rawGrid"], block["calculator"]), ([["2", "=A1*2", "=A1*3"]], False))
+        unnamed = {"table": table["table"], "name": ["Mix"]}
+        self.assertIsNone(table_evaluation({"noteRuntimeSnapshot": {"evaluationSnapshot": {"Mix": good}}}, unnamed))
+        self.assertIsNone(table_evaluation({"noteRuntimeSnapshot": {"evaluationSnapshot": {"Mix": [[]]}}}, {"name": "Mix", "table": ["x"]}))
+        self.assertIsNone(table_evaluation({"noteRuntimeSnapshot": {"evaluationSnapshot": {"Mix": good}}}, {"name": "Mix", "table": None}))
+        for kind, value in (("NUMBER", None), ("NUMBER", True), ("NUMBER", float("nan")), ("NUMBER", float("inf")), ("NUMBER", {"n": 1}),
+                            ("NUMBER", [4]), ("SCIENTIFIC", 4), (None, 4)):
+            cells = [[evaluated(2), {"value": {"type": kind, "rawValue": value}}, "not a cell"]]
+            record = {"id": "prt_Mix", "noteRuntimeSnapshot": {"evaluationSnapshot": {"Mix": cells}}, "steps": [{"table": table}]}
+            self.assertEqual(sections_for(record)[0]["blocks"][0]["rows"][0]["cells"], expected, repr((kind, value)))
+        self.assertEqual(sections_for({"id": "prt_Mix", "noteRuntimeSnapshot": {"evaluationSnapshot": {"Mix": [[{}, {"value": 4}, None]]}},
+                                       "steps": [{"table": table}]})[0]["blocks"][0]["rows"][0]["cells"], expected, "cells without a value")
+
+    def test_saved_numbers_read_as_the_reader_computes_them(self):
+        """The shared rows also bind sheet.js and reader.js (tests/reader.test.mjs), so both sources of a number read alike."""
+        rows = json.loads((Path(__file__).parent / "number-display.json").read_text(encoding="utf-8"))
+        self.assertGreater(min(len(rows["plain"]), len(rows["fixed"])), 15)
+        for number, shown in rows["plain"]:
+            self.assertEqual(number_text(float(number)), shown, number)
+            self.assertEqual(cell_value({"text": "=A1"}, evaluated(float(number))), (shown, False), number)
+        for number, decimals, shown in rows["fixed"]:
+            self.assertEqual(fixed_text(float(number), decimals), shown, (number, decimals))
+            self.assertEqual(cell_value({"text": "=A1", "precision": decimals}, evaluated(float(number))), (shown, False), (number, decimals))
+        self.assertEqual([number_text(7), fixed_text(7, 2), number_text(2 ** 70), fixed_text(2 ** 70, 1)],
+                         ["7", "7.00", "1.1805916207174113e+21", "1.1805916207174113e+21"], "integers read as the doubles a browser holds")
+        self.assertEqual(cell_value({"text": "10", "precision": 2}, evaluated(10)), ("10.00", False), "a typed constant takes the precision")
+        self.assertEqual(cell_value({"text": "10", "precision": 2}, evaluated("10")), ("10", False), "text keeps its text")
+        self.assertEqual(cell_value({"text": "10", "precision": 2}), ("10", False), "no saved number to format")
+        self.assertEqual(cell_value({"text": "10.0"}, evaluated(10)), ("10.0", False), "a typed constant stays as typed")
+        for precision in (-1, 21, True, "3", 2.0, None):
+            self.assertEqual(cell_value({"text": "=A1", "precision": precision}, evaluated(2.5)), ("2.5", False), repr(precision))
+        self.assertEqual(cell_value({"text": "=A1", "cachedValue": ""}), (None, False))
+        self.assertEqual(cell_value({"text": None, "cachedValue": None}), ("", False))
+        self.assertEqual(cell_value({"text": "", "cachedValue": "kept"}), ("kept", False))
 
 
 class Workflow(unittest.TestCase):

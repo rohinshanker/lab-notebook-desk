@@ -391,6 +391,15 @@ mark {
   color: #666;
 }
 
+/* Formula cells show their source as a hover hint; an error result is tinted. */
+.doc-table .cell--formula {
+  cursor: help;
+}
+
+.doc-table tr > .cell--error {
+  background: #ffe4e4;
+}
+
 .line input {
   flex: none;
   width: 14px;
