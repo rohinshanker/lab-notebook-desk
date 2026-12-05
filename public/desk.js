@@ -27,6 +27,7 @@ const ICONS = {
 };
 const READER_TITLE_SUFFIX = / - Notebook Reader$/;
 const MAX_RESULTS = 50;
+const DRAG_SLOP = 5; // px a pressed tab travels sideways before it is being dragged
 
 // ---------------------------------------------------------------- routes
 
@@ -144,7 +145,8 @@ export function findDocuments(headers, term, limit = MAX_RESULTS) {
 
 // The tab order is one array: the first `shown` tabs are the strip, left to
 // right, and the rest are the "More open tabs" list, top first. Only the order
-// is saved; last-used times live in memory.
+// is saved, so a rearranged strip survives a refresh; last-used times live in
+// memory.
 
 /** Moves a listed `tab` to the end of the strip. Returns {order, shown}; `order` is not changed. */
 export function promote(order, shown, tab) {
@@ -183,6 +185,31 @@ export function moreLabel(count) {
   return `${count} more open tab${count === 1 ? "" : "s"}`;
 }
 
+// ---------------------------------------------------------------- reorder
+
+// A closable strip tab can be dragged, or moved with Shift+ArrowLeft and
+// Shift+ArrowRight, to another place among the strip's closable tabs. Pinned
+// tabs stay first and the list keeps its own order.
+
+/**
+ * Strip index a dragged tab belongs at. `boxes` are the strip tabs' resting
+ * {left, width}, in order; the tab at `from` is held with its left edge at
+ * `left`. It passes a neighbour once its leading edge crosses that neighbour's
+ * middle, and stays at or after `first` (the first closable tab).
+ */
+export function dropIndex(boxes, from, left, first = 0) {
+  const middle = (box) => box.left + box.width / 2;
+  let to = from;
+  while (to + 1 < boxes.length && left + boxes[from].width > middle(boxes[to + 1])) to += 1;
+  if (to === from) while (to > first && left < middle(boxes[to - 1])) to -= 1;
+  return to;
+}
+
+/** Announcement after a keyboard move. */
+export function movedLabel(label, position, count) {
+  return `${label} moved to position ${position} of ${count}`;
+}
+
 // ---------------------------------------------------------------- shell
 
 export function createDesk(root = document, { storage = sessionStorage, fetchImpl = fetch.bind(globalThis) } = {}) {
@@ -193,6 +220,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     moreCount: $("desk-more-count"),
     moreList: $("desk-more-list"),
     moreRows: $("desk-more-rows"),
+    status: $("desk-status"),
     panels: $("desk-panels"),
     add: $("desk-new"),
     launcher: $("desk-launcher"),
@@ -208,6 +236,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
   let shown = 0; // tabs[0..shown) are the strip; the rest are the overflow list
   let clock = 0; // last-used stamps
   let settling = false; // the shell is moving focus within the list itself
+  let drag = null; // a pressed closable tab: {tab, pointerId, startX, grab, x, held}; `held` once it is being dragged
   let library = null;
 
   function el(tag, props = {}, ...children) {
@@ -359,7 +388,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     tab.rowOpen = el("button", { type: "button", className: "desk-more-open" }, tab.rowIcon, tab.rowText);
     tab.row = el("li", { className: "desk-more-row" }, tab.rowOpen);
     if (kind === "reader") {
-      tab.button.setAttribute("aria-keyshortcuts", "Delete");
+      tab.button.setAttribute("aria-keyshortcuts", "Delete Shift+ArrowLeft Shift+ArrowRight");
       tab.close = el("button", { type: "button", className: "desk-tab-close", tabIndex: -1, title: "Close tab (Delete)" });
       tab.close.addEventListener("click", () => closeTab(tab));
       tab.item.append(tab.close);
@@ -405,6 +434,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
   }
 
   function closeTab(tab) {
+    if (drag?.tab === tab) endDrag();
     const index = tabs.indexOf(tab);
     tabs.splice(index, 1);
     if (index < shown) shown -= 1;
@@ -478,9 +508,11 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
 
   /** Splits the tabs between the strip and the list by measured width (see fitTabs). */
   function layout() {
+    const held = drag?.held ? drag.tab : null;
+    held?.item.style.removeProperty("--tab-drag"); // measure the strip at rest
     measure();
     const fitted = fitTabs(tabs, shown, {
-      pinned: (tab) => !tab.close,
+      pinned: (tab) => !tab.close || tab === held,
       active,
       used: (tab) => tab.used || 0,
       fits: (order, count) => {
@@ -498,6 +530,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     const listed = tabs.slice(shown);
     reorder(ui.moreRows, listed.map((tab) => tab.row));
     if (!listed.length) hideMore(false);
+    if (held) dragTo(drag.x);
   }
 
   /** Brings a listed tab to the end of the strip; the layout then makes room. */
@@ -592,6 +625,74 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     hideMore(false);
   }
 
+  // ---- reorder
+
+  /** Moves a closable strip tab to index `to` among the strip's closable tabs. Returns whether it moved. */
+  function moveTab(tab, to) {
+    const from = tabs.indexOf(tab);
+    if (to === from || to >= shown || to < tabs.findIndex((item) => item.close)) return false;
+    tabs.splice(to, 0, ...tabs.splice(from, 1));
+    reorder(ui.tablist, tabs.map((item) => item.item));
+    return true;
+  }
+
+  /** A primary press on a closable tab, away from its X, may become a drag; any other press forgets the last one. */
+  function onPress(event) {
+    if (drag?.held) return;
+    const tab = event.button === 0 && event.isPrimary ? tabs.find((item) => item.close && item.item.contains(event.target)) : null;
+    drag =
+      tab && !tab.close.contains(event.target)
+        ? { tab, pointerId: event.pointerId, startX: event.clientX, grab: event.clientX - tab.item.getBoundingClientRect().left, x: event.clientX, held: false }
+        : null;
+  }
+
+  function onDragMove(event) {
+    if (event.pointerId !== drag?.pointerId) return;
+    drag.x = event.clientX;
+    if (!drag.held) {
+      // The press ended where the shell could not see it, such as over a tab's page.
+      if (!(event.buttons & 1)) drag = null;
+      if (!drag || Math.abs(drag.x - drag.startX) < DRAG_SLOP) return;
+      // Captured by the strip, the pointer keeps reporting over the tab pages and while tabs move.
+      ui.tablist.setPointerCapture(drag.pointerId);
+      activate(drag.tab, true);
+      drag.held = true;
+      drag.tab.item.classList.add("desk-tab-dragging");
+    }
+    dragTo(drag.x);
+  }
+
+  /** Holds the dragged tab under the pointer at `x`, within the strip's closable tabs, passing neighbours on the way. */
+  function dragTo(x) {
+    const { tab, grab } = drag;
+    tab.item.style.removeProperty("--tab-drag");
+    const strip = tabs.slice(0, shown);
+    const boxes = strip.map((item) => item.item.getBoundingClientRect());
+    const from = strip.indexOf(tab);
+    const first = strip.findIndex((item) => item.close);
+    const left = Math.min(Math.max(x - grab, boxes[first].left), boxes[shown - 1].right - boxes[from].width);
+    moveTab(tab, dropIndex(boxes, from, left, first));
+    tab.item.style.setProperty("--tab-drag", `${left - tab.item.getBoundingClientRect().left}px`);
+  }
+
+  /** Drops the dragged tab where it is; a press that never became a drag is forgotten. */
+  function endDrag() {
+    const { tab, pointerId, held } = drag;
+    drag = null;
+    if (!held) return;
+    tab.item.classList.remove("desk-tab-dragging");
+    tab.item.style.removeProperty("--tab-drag");
+    if (ui.tablist.hasPointerCapture(pointerId)) ui.tablist.releasePointerCapture(pointerId);
+    layout(); // a held tab is kept in the strip; fit it like the others again
+    save();
+  }
+
+  function onDragEnd(event) {
+    // A touch is first captured by the element it pressed; only the strip's own loss ends the drag.
+    if (event.pointerId !== drag?.pointerId || (event.type === "lostpointercapture" && event.target !== ui.tablist)) return;
+    endDrag();
+  }
+
   /** Reuse each pinned tab and any open reader already showing the requested record. */
   function openRoute(route, { source = null, background = false } = {}) {
     const explorer = tabs[0];
@@ -645,14 +746,24 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
 
   // ---- keyboard
 
-  /** Arrow keys, Home and End move across the strip; the list has its own keys. */
+  /**
+   * Arrow keys, Home and End move across the strip; with Shift, the left and
+   * right arrows move the focused tab itself. The list has its own keys.
+   */
   function onTabKey(event) {
     const strip = tabs.slice(0, shown);
     const index = strip.findIndex((tab) => tab.button === event.target);
     if (index < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
     const last = strip.length - 1;
     const moves = { ArrowLeft: index === 0 ? last : index - 1, ArrowRight: index === last ? 0 : index + 1, Home: 0, End: last };
-    if (event.key in moves) {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (event.shiftKey && step) {
+      event.preventDefault();
+      const tab = strip[index];
+      if (!tab.close || !moveTab(tab, index + step)) return;
+      ui.status.textContent = movedLabel(tab.label, index + step + 1, shown);
+      save();
+    } else if (event.key in moves) {
       event.preventDefault();
       activate(strip[moves[event.key]], true);
     } else if (event.key === "Delete" && strip[index].close) {
@@ -757,6 +868,10 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
 
   function bind() {
     ui.tablist.addEventListener("keydown", onTabKey);
+    ui.tablist.addEventListener("pointermove", onDragMove);
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) ui.tablist.addEventListener(type, onDragEnd);
+    // A tab's icon is an image; the browser's own image drag would cancel the pointer.
+    ui.tablist.addEventListener("dragstart", (event) => event.preventDefault());
     ui.add.addEventListener("click", () => (launcherOpen() ? hideLauncher(true) : showLauncher()));
     ui.launcherClose.addEventListener("click", () => hideLauncher(true));
     ui.launcher.addEventListener("keydown", onLauncherKey);
@@ -776,6 +891,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
       node.addEventListener("mousedown", (event) => event.preventDefault());
     }
     root.addEventListener("pointerdown", (event) => {
+      onPress(event);
       if (launcherOpen() && !ui.launcher.contains(event.target) && !ui.add.contains(event.target)) hideLauncher(false);
       if (moreOpen() && !ui.moreList.contains(event.target) && !ui.more.contains(event.target)) hideMore(false);
     });

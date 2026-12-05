@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { fitTabs, moreLabel, promote } from "../public/desk.js";
+import { dropIndex, fitTabs, moreLabel, movedLabel, promote } from "../public/desk.js";
 import { formatTimestamp, listingStatus } from "../public/explorer.js";
 import { markReturn, returnEntry } from "../public/file-types.js";
 import { formatTimestamp as readerTimestamp } from "../public/reader.js";
@@ -73,4 +73,34 @@ test("after a refresh ties go leftmost first, and tabs return from the top of th
   assert.deepEqual(fitTabs(order, 2, { pinned, active: "E", used: () => 0, fits: room(50) }), { order, shown: 5 });
   assert.equal(moreLabel(1), "1 more open tab");
   assert.equal(moreLabel(3), "3 more open tabs");
+});
+
+// Tab reorder: strip tabs side by side from x = 0, with these widths.
+const boxes = (...widths) => widths.map((width, i) => ({ left: widths.slice(0, i).reduce((sum, w) => sum + w, 0), width }));
+
+test("a dragged tab passes a neighbour once its leading edge crosses that neighbour's middle", () => {
+  const strip = boxes(50, 100, 100, 100); // 0-50, 50-150, 150-250, 250-350
+  assert.equal(dropIndex(strip, 1, 50), 1, "at rest");
+  assert.equal(dropIndex(strip, 1, 100), 1, "its right edge on the next tab's middle");
+  assert.equal(dropIndex(strip, 1, 100.5), 2);
+  assert.equal(dropIndex(strip, 1, 201), 3, "several neighbours in one move");
+  assert.equal(dropIndex(strip, 1, 999), 3, "never past the strip's last tab");
+  assert.equal(dropIndex(strip, 3, 200), 3, "its left edge on the previous tab's middle");
+  assert.equal(dropIndex(strip, 3, 199.5), 2);
+  assert.equal(dropIndex(strip, 3, 99), 1);
+  assert.equal(dropIndex(strip, 3, -999), 0, "to the strip's start when nothing is pinned");
+});
+
+test("a dragged tab never goes before the first closable tab, and holds still at a crossing whatever the widths", () => {
+  const strip = boxes(50, 50, 100, 100);
+  assert.equal(dropIndex(strip, 3, -999, 2), 2);
+  assert.equal(dropIndex(strip, 2, -999, 2), 2);
+  // Wide tab 1 passes narrow tab 2 (middle 160) at left > 60; in the new order tab 2 rests at 50-70 (middle 60).
+  const before = boxes(50, 100, 20, 100);
+  const after = boxes(50, 20, 100, 100);
+  assert.equal(dropIndex(before, 1, 60), 1);
+  assert.equal(dropIndex(before, 1, 61), 2);
+  assert.equal(dropIndex(after, 2, 61), 2, "the same position does not send it back");
+  assert.equal(dropIndex(after, 2, 59), 1);
+  assert.equal(movedLabel("Buffer", 3, 5), "Buffer moved to position 3 of 5");
 });

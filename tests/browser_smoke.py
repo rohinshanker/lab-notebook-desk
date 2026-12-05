@@ -133,6 +133,11 @@ def check(workspace):
                 script = f"page => ({overflow_test})(page, {json.dumps(local)}, {json.dumps(part)})"
                 if run(*cli, "--raw", "run-code", script, cwd=workspace, timeout=110).strip().strip('"') != "ok":
                     raise RuntimeError(f"Tab overflow checks did not finish: {part}")
+            reorder_test = (ROOT / "tests/tab-reorder-browser.js").read_text(encoding="utf-8")
+            for part in ("mouse", "keys", "touch"):
+                script = f"page => ({reorder_test})(page, {json.dumps(local)}, {json.dumps(part)})"
+                if run(*cli, "--raw", "run-code", script, cwd=workspace, timeout=110).strip().strip('"') != "ok":
+                    raise RuntimeError(f"Tab reorder checks did not finish: {part}")
             for width in (1280, 375):
                 png = (workspace / f"download-{width}.png").read_bytes()
                 if png[:16] != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" or min(struct.unpack(">II", png[16:24])) < 400:
@@ -144,4 +149,4 @@ def check(workspace):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as scratch:
         check(Path(scratch))
-    print("Synthetic authenticated pull, idempotent refresh, reader at four widths and icon gallery passed. Figure Creator passed desktop and phone PNG export checks. Desk shell checks passed at four widths. Tab overflow checks passed at seven widths.")
+    print("Synthetic authenticated pull, idempotent refresh, reader at four widths and icon gallery passed. Figure Creator passed desktop and phone PNG export checks. Desk shell checks passed at four widths. Tab overflow checks passed at seven widths. Tab reorder checks passed by mouse, keyboard and touch.")
