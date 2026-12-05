@@ -58,6 +58,23 @@
     inset -1px 0 var(--window-frame), inset -2px 0 var(--button-shadow);
 }
 
+/* Sideways drags on the strip rearrange tabs (desk.js) instead of panning. */
+.desk-tabs {
+  touch-action: pan-y pinch-zoom;
+}
+
+.desk-tab {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* A dragged tab follows the pointer by --tab-drag, above its neighbours. */
+.desk-tab-dragging {
+  z-index: 1;
+  transform: translateX(var(--tab-drag, 0px));
+}
+
 /* Measuring: every tab at its natural width. */
 .desk-tabs-measure .desk-tab {
   flex-shrink: 0;
