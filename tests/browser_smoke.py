@@ -88,6 +88,10 @@ def check(workspace):
                 await page.getByRole("tab", {name:"Explorer"}).waitFor();
                 const frame = page.frameLocator("iframe[src*=reader]");
                 await frame.getByText("Shelf A", {exact:true}).first().waitFor();
+                // Every open document shows Linked Entries, this note included; the drawer hides it at 375.
+                const linked = await frame.locator("#linked").evaluate(n => [n.hidden, n.querySelector("#linked-toggle").textContent]);
+                if (JSON.stringify(linked) !== JSON.stringify([false, "Linked Entries (0)"]))
+                  throw Error("Linked Entries on a note at width " + width + ": " + JSON.stringify(linked));
                 const formulas = await frame.locator(".doc-table .cell--formula").evaluateAll(cells => cells.map(c =>
                   [c.innerText, c.title, getComputedStyle(c).cursor, getComputedStyle(c).backgroundColor === "rgb(255, 228, 228)"]));
                 if (JSON.stringify(formulas) !== JSON.stringify(

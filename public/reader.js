@@ -29,7 +29,7 @@
 //   Header = Document metadata without sections. `documents` are the featured
 //   library entries; the optional `index` lists every record for title search.
 // A library entry without `sections` is a summary; its body is fetched on open.
-// Protocols list their links in both directions under "Linked Entries" in the
+// Documents list their links in both directions under "Linked Entries" in the
 // sidebar; the Save export leaves that panel out, like the library.
 //
 // Routes: #doc/<encoded id> shows a document, #files opens the Explorer page,
@@ -640,8 +640,6 @@ export function savedRecords(libraryState, headers) {
   return libraryState === "loaded" ? new Map(headers.map((header) => [header.id, header])) : null;
 }
 
-/** Document kinds whose sidebar shows Linked Entries. */
-export const LINKED_KINDS = new Set(["Protocol"]);
 const KIND_BY_PREFIX = { prt: "Protocol", etr: "Note", seq: "Sequence" };
 
 /**
@@ -1251,10 +1249,10 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
 
   const DIRECTIONS = { from: "links from here", to: "links to here", both: "links both ways" };
 
-  /** Shows Linked Entries for documents of a LINKED_KINDS kind and hides it otherwise. */
+  /** Shows Linked Entries for the open document and hides it when none is open. */
   function renderLinked(doc) {
-    ui.linked.hidden = !doc || !LINKED_KINDS.has(doc.kind);
-    if (ui.linked.hidden) return;
+    ui.linked.hidden = !doc;
+    if (!doc) return;
     const entries = linkedEntries(doc, savedRecords(state.libraryState, state.headers));
     ui.linkedToggle.textContent = `Linked Entries (${entries.length})`;
     ui.linkedList.replaceChildren(

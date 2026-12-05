@@ -84,6 +84,12 @@ body {
   margin-bottom: 12px;
 }
 
+/* A long list scrolls inside the group, so the Library and search results stay in reach. */
+.linked .doc-list {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
 .pane-toggle {
   display: flex;
   justify-content: flex-start;
