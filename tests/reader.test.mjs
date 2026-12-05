@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  benchlingUrl, buildOfflineHtml, CALCULATOR_HTML, conversion, dilutionFieldProblems, familyLabel, formatNumber, linkedEntries, normalizeDocument,
+  benchlingUrl, buildOfflineHtml, CALCULATOR_HTML, conversion, dilutionFieldProblems, familyLabel, FORMULA_ERROR, formatNumber, layoutSection, linkedEntries,
+  normalizeDocument,
   parseDecimal, readableUnit, readAmount, readLinkedCollapsed, savedRecords, scaleLabel, searchDocuments, stockDilution, UNIT_GROUPS, writeLinkedCollapsed,
 } from "../public/reader.js";
 import { evaluateGrid } from "../public/sheet.js";
@@ -115,4 +116,113 @@ test("formula tables recalculate and retain errors", () => {
   assert.equal(evaluateGrid(grid)[0][2].display, "2");
   assert.equal(evaluateGrid(grid, {"B1": "0"})[0][2].display, "#DIV/0!");
   assert.deepEqual(grid, [["4", "2", "=A1/B1"]]);
+  const blank = evaluateGrid([["2", "", "=A1*B1", "=SUM(A1:B1)", "=B1"]])[0];
+  assert.deepEqual(blank.slice(2).map((cell) => cell.display), ["#VALUE!", "2", "0"], "a blank is an error under an operator, as in Benchling");
+  assert.equal(blank[2].message, "B1 is blank, not a number");
+  const [signs] = evaluateGrid([["2", "", "=+A1", "=+B1", "=-B1", "=SUM(+B1)", "=A1+", "=SUM(A1", "=IF(A1,1,2)"]]);
+  assert.deepEqual(signs.slice(2).map((cell) => cell.display), ["2", "#VALUE!", "#VALUE!", "#VALUE!", "#ERROR!", "#ERROR!", "#NAME?"],
+    "a unary sign needs a number; a formula that stops short is #ERROR!, one this calculator cannot read #NAME?");
+});
+
+test("formula cells keep their source and saved errors; results Benchling did not save are computed", () => {
+  const cell = (text, extra = {}) => ({ text, bold: false, rowSpan: 1, colSpan: 1, ...extra });
+  const table = (block) => normalizeDocument({ id: "x", sections: [{ lines: ["row"], blocks: [{ type: "table", ...block }] }] }).sections[0];
+  const saved = table({
+    caption: "Saved",
+    rows: [{ cells: [
+      { text: "0.580", formula: "=B2*C2" },
+      { text: "#VALUE!", formula: "=B4*C4", error: true, bold: true },
+      { text: "x", formula: "", error: "yes" },
+      { text: "y", formula: 5, error: 1, precision: 2 },
+    ] }],
+  });
+  assert.deepEqual(saved.blocks[0].rows[0].cells, [
+    cell("0.580", { formula: "=B2*C2" }), cell("#VALUE!", { bold: true, formula: "=B4*C4", error: true }), cell("x"), cell("y"),
+  ]);
+  assert.ok(!("computed" in saved.blocks[0]) && !("rawGrid" in saved.blocks[0]));
+  const [shown] = layoutSection(saved, 0);
+  assert.equal(shown.caption, "Saved");
+  assert.deepEqual(shown.body[0].cells.slice(0, 2), [
+    cell("0.580", { formula: "=B2*C2", header: null }), cell("#VALUE!", { bold: true, formula: "=B4*C4", error: true, header: null }),
+  ]);
+
+  const sources = ["=A1*3", "=A1/3", "=A1/3", "=A1/3", "=A1*B1", "=IF(A1,1,2)", "=A1/0", '=CONCATENATE(A1," µL")', "=A1*2", "=A1*2", "=A1*2", "=A1*2", "=A1+"];
+  const precisions = [undefined, undefined, 2, 0, 2, 2, undefined, 2, 20, 21, -1, "2", 2];
+  const rawGrid = [["4", "", ...sources]];
+  const unsaved = (source, i) => ({
+    text: `${source} (formula, see original)`, formula: source, uncachedFormula: true, ...(precisions[i] === undefined ? {} : { precision: precisions[i] }),
+  });
+  const rows = [{ cells: [{ text: "4" }, { text: "" }, ...sources.map(unsaved)] }];
+  const texts = ["12", "1.3333333333", "1.33", "1", "#VALUE!", "=IF(A1,1,2) (formula, see original)", "#VALUE!", "4 µL", `8.${"0".repeat(20)}`, "8", "8", "8", "#VALUE!"];
+  const errors = new Set([4, 6, 12]);
+  const computed = [cell("4"), cell(""), ...sources.map((formula, i) => cell(texts[i], { formula, ...(errors.has(i) ? { error: true } : {}) }))];
+  assert.equal(FORMULA_ERROR, "#VALUE!");
+
+  const reading = table({ caption: "Mix", calculator: false, rawGrid, rows });
+  assert.deepEqual(reading.blocks[0].rows[0].cells, computed);
+  assert.equal(reading.blocks[0].computed, true);
+  assert.ok(!("rawGrid" in reading.blocks[0]), "the grid only computed the unsaved results");
+  const [item] = layoutSection(reading, 0);
+  assert.equal(item.caption, "Mix · Calculated from saved inputs");
+  assert.ok(!("rawGrid" in item), "no calculator");
+  assert.equal(layoutSection(table({ calculator: false, rawGrid, rows }), 0)[0].caption, "Calculated from saved inputs");
+
+  const calculator = table({ caption: "Mix", rawGrid, rows });
+  assert.deepEqual(calculator.blocks[0].rows[0].cells, computed, "a calculator table computes the same results");
+  assert.deepEqual([calculator.blocks[0].computed, calculator.blocks[0].rawGrid], [true, rawGrid]);
+  assert.deepEqual(layoutSection(calculator, 0)[0].rawGrid, rawGrid);
+
+  const savedCalculator = table({ caption: "Mix", rawGrid, rows: [{ cells: [{ text: "4" }, { text: "" }, { text: "12", formula: "=A1*3" }] }] });
+  assert.ok(!("computed" in savedCalculator.blocks[0]), "saved results are not recomputed");
+  const [offered] = layoutSection(savedCalculator, 0);
+  assert.deepEqual([offered.caption, offered.rawGrid], ["Mix", rawGrid]);
+
+  const source = cell("=A1*3 (formula, see original)", { formula: "=A1*3" });
+  for (const grid of [undefined, "x", [["4", "", "12"]], [["4"]], []]) {
+    const block = table({ rawGrid: grid, calculator: false, rows: [{ cells: [{ text: "4" }, null, unsaved("=A1*3", 0)] }] }).blocks[0];
+    assert.deepEqual(block.rows[0].cells, [cell("4"), null, source], `no grid to compute from: ${JSON.stringify(grid)}`);
+    assert.ok(!("computed" in block) && !("rawGrid" in block));
+  }
+  const short = table({ rawGrid: [["4", "=A1*3"]], calculator: false, rows: [{ cells: [{ text: "4" }, null, unsaved("=A1*3", 0)] }] }).blocks[0];
+  assert.deepEqual(short.rows[0].cells, [cell("4"), null, source], "a cell outside the grid keeps its source");
+});
+
+test("a number reads alike whether Benchling saved it or the reader computed it", () => {
+  // The same rows bind catalog.py (tests/test_records.py), the other source of a shown number.
+  const rows = JSON.parse(readFileSync(new URL("./number-display.json", import.meta.url), "utf8"));
+  assert.ok(Math.min(rows.plain.length, rows.fixed.length) > 15);
+  const cases = [...rows.plain.map(([number, text]) => [number, undefined, text]), ...rows.fixed];
+  const rawGrid = cases.map(([number], r) => [number, `=A${r + 1}*1`]);
+  const block = {
+    type: "table", calculator: false, rawGrid,
+    rows: cases.map(([number, precision], r) => ({
+      cells: [{ text: number }, { text: "unsaved", formula: rawGrid[r][1], uncachedFormula: true, ...(precision === undefined ? {} : { precision }) }],
+    })),
+  };
+  const shown = normalizeDocument({ id: "x", sections: [{ lines: cases.map(() => "row"), blocks: [block] }] }).sections[0].blocks[0];
+  assert.deepEqual(shown.rows.map((row) => row.cells[1].text), cases.map(([, , text]) => text));
+});
+
+test("buildOfflineHtml marks formula cells with their source and tints errors", () => {
+  const doc = normalizeDocument({
+    id: "d",
+    title: "Formulas",
+    sections: [{
+      title: "S",
+      lines: ["4  |  12  |  #VALUE!  |  4 <µL>"],
+      blocks: [{
+        type: "table",
+        rows: [{ cells: [
+          { text: "4" },
+          { text: "12", formula: "=A1*3" },
+          { text: "#VALUE!", formula: "=A1*B9", error: true },
+          { text: "4 <µL>", formula: '=CONCATENATE(A1," <µL>")', bold: true },
+        ] }],
+      }],
+    }],
+  });
+  const html = buildOfflineHtml(doc);
+  assert.ok(html.includes('<td>4</td><td class="formula" title="=A1*3">12</td><td class="formula error" title="=A1*B9">#VALUE!</td>'));
+  assert.ok(html.includes('<td class="bold formula" title="=CONCATENATE(A1,&quot; &lt;µL&gt;&quot;)">4 &lt;µL&gt;</td>'));
+  assert.ok(html.includes(".formula{cursor:help}tr>.error{background:#ffe4e4}"));
 });

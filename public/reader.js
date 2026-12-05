@@ -15,9 +15,16 @@
 //       only HTTPS Benchling tenant URLs are linked. `record` is the Benchling
 //       id in the URL; locally saved records open in this reader.
 //     {type: "table", depth, caption, columns: [string]|null, headerRow,
-//      headerColumn, rows: [{label: string|null, cells: [Cell|null]}]} covers
-//       one line for `columns` (when present) plus one per row. Cell =
-//       {text, bold?, rowSpan?, colSpan?}; null marks a cell under a merge.
+//      headerColumn, rows: [{label: string|null, cells: [Cell|null]}],
+//      rawGrid?, calculator?} covers one line for `columns` (when present)
+//       plus one per row. Cell = {text, bold?, rowSpan?, colSpan?, formula?,
+//       error?, uncachedFormula?, precision?}; null marks a cell under a merge.
+//       A formula cell carries its source in `formula`, shown as a hover hint,
+//       and its saved result in `text`; `error` marks a saved error result.
+//       `uncachedFormula` means no result was saved: the reader computes it
+//       from `rawGrid`, the table's literal cell strings, to `precision`
+//       decimals when set, and shows #VALUE! when that fails. `rawGrid` also
+//       feeds the calculator, unless `calculator` is false.
 //   Sections without valid blocks render each line as plain text.
 //   Header = Document metadata without sections. `documents` are the featured
 //   library entries; the optional `index` lists every record for title search.
@@ -363,9 +370,23 @@ function spanOf(value) {
   return Number.isInteger(value) && value > 1 ? value : 1;
 }
 
+/** Benchling's text for a formula whose inputs are missing or unusable. */
+export const FORMULA_ERROR = "#VALUE!";
+
+/**
+ * Validates one cell. `result` is the locally computed value of a formula
+ * without a saved result; a formula the calculator cannot read (#NAME?) keeps
+ * showing its source.
+ */
 function normalizeCell(cell, result) {
   if (cell === null) return null;
-  return { text: (cell?.uncachedFormula && result && result.type !== "error") ? result.display : asString(cell?.text), bold: cell?.bold === true, rowSpan: spanOf(cell?.rowSpan), colSpan: spanOf(cell?.colSpan) };
+  const out = { text: asString(cell?.text), bold: cell?.bold === true, rowSpan: spanOf(cell?.rowSpan), colSpan: spanOf(cell?.colSpan) };
+  if (typeof cell?.formula === "string" && cell.formula) out.formula = cell.formula;
+  if (cell?.error === true) out.error = true;
+  if (!cell?.uncachedFormula || !result) return out;
+  if (result.type === "error") return result.code === "#NAME?" ? out : { ...out, text: FORMULA_ERROR, error: true };
+  const fixed = result.type === "number" && Number.isInteger(cell.precision) && cell.precision >= 0 && cell.precision <= 20;
+  return { ...out, text: fixed ? result.value.toFixed(cell.precision) : result.display };
 }
 
 /** Validates one block and records how many flat lines it covers, or returns null. */
@@ -378,8 +399,8 @@ function normalizeBlock(block) {
   if (block?.type !== "table" || !Array.isArray(block.rows)) return null;
   const columns = Array.isArray(block.columns) ? block.columns.map(asString) : null;
   const rawGrid = hasFormulas(block.rawGrid) ? block.rawGrid : null;
-  const needsValues = rawGrid && block.rows.some(row => Array.isArray(row?.cells) && row.cells.some(cell => cell?.uncachedFormula));
-  const values = needsValues ? evaluateGrid(rawGrid) : null;
+  const computed = Boolean(rawGrid) && block.rows.some(row => Array.isArray(row?.cells) && row.cells.some(cell => cell?.uncachedFormula));
+  const values = computed ? evaluateGrid(rawGrid) : null;
   const rows = block.rows.map((row, r) => ({
     label: typeof row?.label === "string" ? row.label : null,
     cells: Array.isArray(row?.cells) ? row.cells.map((cell, c) => normalizeCell(cell, values?.[r]?.[c])) : [],
@@ -392,7 +413,8 @@ function normalizeBlock(block) {
     headerRow: block.headerRow === true,
     headerColumn: block.headerColumn === true,
     rows,
-    ...(rawGrid ? { rawGrid } : {}),
+    ...(computed ? { computed } : {}),
+    ...(rawGrid && block.calculator !== false ? { rawGrid } : {}),
     lineCount: rows.length + (columns ? 1 : 0),
   };
 }
@@ -571,7 +593,7 @@ export function layoutSection(section, si) {
       (inHead ? head : body).push({ li, key: inHead ? null : keyAt(li), cells });
       li += 1;
     });
-    const caption = block.rawGrid ? [block.caption, "Calculated from saved inputs"].filter(Boolean).join(" · ") : block.caption;
+    const caption = block.computed ? [block.caption, "Calculated from saved inputs"].filter(Boolean).join(" · ") : block.caption;
     items.push({ kind: "table", depth: block.depth, caption, head, body, ...(block.rawGrid ? { rawGrid: block.rawGrid } : {}) });
   }
   return items;
@@ -741,7 +763,7 @@ li[data-depth="4"]{padding-left:88px}li[data-depth="5"]{padding-left:110px}li[da
 li.table{display:block;padding-bottom:8px}.scroll{max-width:100%;overflow-x:auto}
 table{border-collapse:collapse;font-size:14px;line-height:1.4}caption{text-align:left;font-weight:700;padding:2px 0 4px}
 th,td{border:1px solid #c0c0c0;padding:3px 8px;text-align:left;vertical-align:top;white-space:pre-wrap;overflow-wrap:break-word;min-width:10ch;max-width:30ch}
-th{background:#efefef}.bold{font-weight:700}td.mark{min-width:0;padding:3px 4px;border-color:transparent #c0c0c0 transparent transparent}td.mark input{margin:2px 0 0}
+th{background:#efefef}.bold{font-weight:700}.formula{cursor:help}tr>.error{background:#ffe4e4}td.mark{min-width:0;padding:3px 4px;border-color:transparent #c0c0c0 transparent transparent}td.mark input{margin:2px 0 0}
 .mono .text{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 fieldset{margin:6px;border:1px solid #808080;font:12px Arial,sans-serif}
 fieldset input,fieldset select,fieldset button{font:inherit;min-height:28px}
@@ -944,7 +966,8 @@ export function buildOfflineHtml(doc, checkedKeys = new Set(), { wallpaper = nul
   const box = (key, label) => `<input type="checkbox" aria-label="${escapeHtml(label)}"${checkedKeys.has(key) ? " checked" : ""}>`;
   const cell = (c) => {
     const tag = c.header ? "th" : "td";
-    const attrs = [c.header && ` scope="${c.header}"`, c.rowSpan > 1 && ` rowspan="${c.rowSpan}"`, c.colSpan > 1 && ` colspan="${c.colSpan}"`, c.bold && ' class="bold"'];
+    const classes = [c.bold && "bold", c.formula && "formula", c.error && "error"].filter(Boolean).join(" ");
+    const attrs = [c.header && ` scope="${c.header}"`, c.rowSpan > 1 && ` rowspan="${c.rowSpan}"`, c.colSpan > 1 && ` colspan="${c.colSpan}"`, classes && ` class="${classes}"`, c.formula && ` title="${escapeHtml(c.formula)}"`];
     return `<${tag}${attrs.filter(Boolean).join("")}>${escapeHtml(c.text)}</${tag}>`;
   };
   const row = (entry) => `<tr><td class="mark">${entry.key ? box(entry.key, "Mark row") : ""}</td>${entry.cells.map(cell).join("")}</tr>`;
@@ -1423,8 +1446,9 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
   }
 
   function renderTable({ depth, caption, head, body, rawGrid }, checked) {
-    const cell = ({ text, bold, rowSpan, colSpan, header }) => {
-      const node = el(header ? "th" : "td", { rowSpan, colSpan, ...(header ? { scope: header } : {}), ...(bold ? { className: "cell--bold" } : {}) });
+    const cell = ({ text, bold, rowSpan, colSpan, header, formula, error }) => {
+      const className = [bold && "cell--bold", formula && "cell--formula", error && "cell--error"].filter(Boolean).join(" ");
+      const node = el(header ? "th" : "td", { rowSpan, colSpan, ...(header ? { scope: header } : {}), ...(className ? { className } : {}), ...(formula ? { title: formula } : {}) });
       appendRichText(node, text);
       return node;
     };

@@ -2,9 +2,11 @@
 
 import json
 import logging
+import math
 import re
 import threading
 import time
+from decimal import MAX_PREC, ROUND_HALF_UP, Context, Decimal
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -92,16 +94,144 @@ def link_ranges(formats, low, high, shift=0, *, origin="https://benchling.com"):
     return kept
 
 
-def cell_value(cell):
-    value = cell.get("text")
+# Benchling's text for a formula it could not evaluate.
+FORMULA_ERROR = "#VALUE!"
+# A spreadsheet error result, such as #VALUE!, #ERROR! or #DIV/0!.
+ERROR_RESULT = re.compile(r"#(?:N/A|[A-Z0-9/]+[!?])")
+# Exact decimal arithmetic. A tie rounds away from zero, as in JavaScript.
+EXACT = Context(prec=MAX_PREC, rounding=ROUND_HALF_UP)
+SIGNIFICANT = Context(prec=15, rounding=ROUND_HALF_UP)
+
+
+def formula_of(cell):
+    """Return a cell's formula source, such as "=B2*2", or None for a literal cell."""
+    text = cell.get("text")
+    return text if isinstance(text, str) and len(text) > 1 and text.startswith("=") else None
+
+
+def record_tables(record):
+    """Yield every table saved in a note's days and a protocol's steps."""
+    for day in record.get("entryDays", []):
+        yield from (part.get("table") or {} for part in day["note"]["noteParts"] if part.get("type") == "table")
+    yield from (step["table"] for step in record.get("steps", []) if step.get("table"))
+
+
+def table_evaluation(record, table):
+    """Return Benchling's saved evaluation of a table, or None.
+
+    Benchling saves what its editor computed for each table of a record, by
+    table name: rows of {"value": {"type": ..., "rawValue": ...}, "error"?: {...}}.
+    A name that several of the record's tables share, or a shape that differs
+    from the saved rows, is ignored, so a value never lands on another cell.
+    """
+    snapshot = record.get("noteRuntimeSnapshot")
+    tables = snapshot.get("evaluationSnapshot") if isinstance(snapshot, dict) else None
+    name, rows = table.get("name"), table.get("table")
+    evaluation = tables.get(name) if isinstance(tables, dict) and isinstance(name, str) else None
+    if not isinstance(evaluation, list) or not isinstance(rows, list) or len(evaluation) != len(rows):
+        return None
+    if any(not isinstance(a, list) or not isinstance(b, list) or len(a) != len(b) for a, b in zip(evaluation, rows)):
+        return None
+    return None if sum(other.get("name") == name for other in record_tables(record)) > 1 else evaluation
+
+
+def evaluated_cell(evaluation, r, c):
+    """Return one cell of a table evaluation when it holds a value, else None."""
+    cell = evaluation[r][c] if evaluation else None
+    return cell if isinstance(cell, dict) and isinstance(cell.get("value"), dict) else None
+
+
+def precision_of(cell):
+    """Return a cell's set display precision (0 to 20 decimals), else None."""
+    precision = cell.get("precision")
+    return precision if type(precision) is int and 0 <= precision <= 20 else None
+
+
+def finite_number(value):
+    """Return whether a saved raw value is a finite number that a double holds."""
+    try:
+        return type(value) in (int, float) and math.isfinite(float(value))
+    except OverflowError:
+        return False
+
+
+def plain_number(typed):
+    """Return the finite number of a typed value of Benchling's NUMBER type, else None."""
+    raw = typed.get("rawValue") if isinstance(typed, dict) else None
+    return raw if isinstance(typed, dict) and typed.get("type") == "NUMBER" and finite_number(raw) else None
+
+
+def saved_result(cell, evaluated):
+    """Return (result, error) for what Benchling saved for a cell.
+
+    The record's evaluation of the cell is authoritative: its error, else its
+    number or text. The cell's own cache stands in when the evaluation holds
+    none of these: its typed number, else its cached text. The result is None
+    when nothing usable was saved. Only Benchling's NUMBER type is a number;
+    other number types, such as SCIENTIFIC, keep the text Benchling cached.
+    `error` marks a saved error entry or an error result.
+    """
+    raw = evaluated["value"].get("rawValue") if evaluated else None
+    if evaluated and evaluated.get("error"):
+        return (raw if isinstance(raw, str) and raw else FORMULA_ERROR), True
     cached = cell.get("cachedValue")
-    if isinstance(value, str) and value.startswith("="):
-        if cached is not None and cached != "":
-            return str(cached)
-        return f"{value} (formula, see original)"
-    if value is None or value == "":
-        value = cached
-    return "" if value is None else str(value)
+    for result in (plain_number(evaluated["value"]) if evaluated else None, raw if isinstance(raw, str) else None,
+                   plain_number(cell.get("cachedTypedValue")), None if cached is None or cached == "" else str(cached)):
+        if result is not None:
+            return result, isinstance(result, str) and ERROR_RESULT.fullmatch(result) is not None
+    return None, False
+
+
+def double_text(value):
+    """Write a double as JavaScript does: plain digits from 1e-6 up to 1e21, an exponent beyond."""
+    if value == 0:
+        return "0"
+    if 1e-6 <= abs(value) < 1e21:
+        text = format(Decimal(repr(value)), "f")
+        return text.rstrip("0").rstrip(".") if "." in text else text
+    mantissa, exponent = repr(value).split("e")
+    return f"{mantissa}e{int(exponent):+d}"
+
+
+def fixed_text(value, decimals):
+    """Show a number with a fixed count of decimals, as JavaScript's toFixed does.
+
+    The exact value is rounded once, a tie away from zero.
+    """
+    value = float(value)
+    if abs(value) >= 1e21:
+        return double_text(value)
+    return format(EXACT.quantize(Decimal(value or 0), Decimal(1).scaleb(-decimals)), "f")
+
+
+def number_text(value):
+    """Show a number without a set precision, as formatNumber in sheet.js does.
+
+    Benchling shows at most ten decimals; fifteen significant digits drop float noise.
+    """
+    value = float(value)
+    if abs(value) >= 1e21 or value.is_integer():
+        return double_text(value)
+    rounded = float(fixed_text(value, 10))
+    return double_text(float(str(SIGNIFICANT.create_decimal_from_float(rounded))))
+
+
+def cell_value(cell, evaluated=None):
+    """Return (text, error): what Benchling shows for a cell, and whether it is a formula's error.
+
+    The text is None for a formula with no saved result. A set precision fixes
+    the decimals of a number, on a typed constant too. A typed cell otherwise
+    shows its text as typed, and a formula its saved result.
+    """
+    result, error = saved_result(cell, evaluated)
+    number, precision = (None if isinstance(result, str) else result), precision_of(cell)
+    if number is not None and precision is not None:
+        return fixed_text(number, precision), False
+    if formula_of(cell) is None:
+        text, cached = cell.get("text"), cell.get("cachedValue")
+        value = cached if text is None or text == "" else text
+        return ("" if value is None else str(value)), False
+    return (result if number is None else number_text(number)), error
 
 
 def label_text(value):
@@ -113,11 +243,18 @@ def span(cell, key):
     return value if isinstance(value, int) and value > 1 else 1
 
 
-def table_parts(table, depth=0, calculator=False):
+def table_parts(table, depth=0, calculator=False, evaluation=None):
     """Return (flat lines, table block). The block is None when no rows were saved.
 
     Flat lines keep the original pipe-joined form; the block holds the same rows
     as cells, with merged-away cells as None so the reader can rebuild spans.
+    A formula cell carries its source as `formula` and shows the result
+    Benchling saved, marked `error` when Benchling saved an error entry or an
+    error result such as #ERROR!. Without a saved result it is marked
+    `uncachedFormula` and the block carries `rawGrid`, the literal cells the
+    reader computes it from. `calculator` adds `rawGrid` for the reader's
+    calculator; a block that carries it only for unsaved results says
+    `calculator: False`.
     """
     labels = table.get("columnLabels") or []
     row_labels = table.get("rowLabels") or []
@@ -129,15 +266,16 @@ def table_parts(table, depth=0, calculator=False):
             if isinstance(cell, dict) and (r, c) not in covered:
                 covered.update((r + dr, c + dc) for dr in range(min(span(cell, "mergeRowSpan"), len(grid) - r))
                                for dc in range(min(span(cell, "mergeColSpan"), len(row) - c)) if dr or dc)
-    lines, rows, raw = [], [], []
+    lines, rows, raw, unsaved = [], [], [], False
     if columns is not None:
         lines.append("  |  ".join(([""] if row_labels else []) + columns))
     for r, row in enumerate(grid):
         cells = [cell if isinstance(cell, dict) else {} for cell in row]
         label = label_text(row_labels[r]) if r < len(row_labels) else ""
-        if calculator:
-            raw.append([label_text(c.get("text") if c.get("text") not in (None, "") else c.get("cachedValue")) for c in cells])
-        values = [cell_value(cell) for cell in cells]
+        raw.append([label_text(c.get("text") if c.get("text") not in (None, "") else c.get("cachedValue")) for c in cells])
+        evaluated = [evaluated_cell(evaluation, r, c) for c in range(len(cells))]
+        shown = [cell_value(cell, entry) for cell, entry in zip(cells, evaluated)]
+        values = [f'{cell["text"]} (formula, see original)' if text is None else text for cell, (text, _) in zip(cells, shown)]
         lines.append("  |  ".join(([label] if row_labels else []) + values))
         out = []
         for c, (cell, value) in enumerate(zip(cells, values)):
@@ -145,8 +283,15 @@ def table_parts(table, depth=0, calculator=False):
                 out.append(None)
                 continue
             item = {"text": value}
-            if calculator and raw[-1][c].startswith("=") and cell.get("cachedValue") in (None, ""):
-                item["uncachedFormula"] = True
+            if formula_of(cell):
+                item["formula"] = cell["text"]
+                if shown[c][0] is None:
+                    unsaved = True
+                    item["uncachedFormula"] = True
+                    if precision_of(cell) is not None:
+                        item["precision"] = cell["precision"]
+                elif shown[c][1]:
+                    item["error"] = True
             if cell.get("bold"):
                 item["bold"] = True
             row_span = min(span(cell, "mergeRowSpan"), len(grid) - r)
@@ -162,9 +307,11 @@ def table_parts(table, depth=0, calculator=False):
     block = {"type": "table", "depth": depth, "caption": label_text(table.get("name")),
              "columns": columns, "headerRow": bool(table.get("headerRow")),
              "headerColumn": bool(table.get("headerCol")), "rows": rows}
-    if any(value.startswith("=") for row in raw for value in row):
+    if (calculator or unsaved) and any(len(value) > 1 and value.startswith("=") for row in raw for value in row):
         width = max(map(len, raw))
         block["rawGrid"] = [row + [""] * (width - len(row)) for row in raw]
+        if not calculator:
+            block["calculator"] = False
     return lines, block
 
 
@@ -199,8 +346,8 @@ class SectionBuilder:
             block["links"] = links
         self.blocks.append(block)
 
-    def table(self, table, depth=0, calculator=False):
-        lines, block = table_parts(table, depth, calculator)
+    def table(self, table, depth=0, calculator=False, evaluation=None):
+        lines, block = table_parts(table, depth, calculator, evaluation)
         if block is None:
             self.text(lines[0], "meta", depth)
         else:
@@ -231,7 +378,8 @@ def note_sections(record):
                 links = link_ranges(part.get("formats"), 0, utf16_length(part["text"]), utf16_length(marker), origin=origin)
                 out.text(marker + part["text"], role, depth, level, links)
             if part.get("type") == "table":
-                out.table(part.get("table") or {}, depth)
+                table = part.get("table") or {}
+                out.table(table, depth, evaluation=table_evaluation(record, table))
             elif part.get("type") == "note_linked_object":
                 name = (part.get("item") or {}).get("name") or "See Benchling original"
                 out.text("Linked object · " + name, "meta", depth)
@@ -275,7 +423,7 @@ def protocol_sections(record, calculator=False):
             current.text(text, "description" if level == "DESC" else "step", depth, links=links)
             depth += 1
         if step.get("table"):
-            current.table(step["table"], depth, calculator)
+            current.table(step["table"], depth, calculator, table_evaluation(record, step["table"]))
         if step.get("image"):
             current.text("Image available in the Benchling original.", "meta", depth)
         if step.get("time_seconds") is not None:

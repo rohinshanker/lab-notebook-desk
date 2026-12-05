@@ -48,7 +48,13 @@ def check(workspace):
     (workspace / "files" / "plate.csv").write_text("well,od\n", encoding="utf-8")
     record = {"id": "etr_Demo", "name": "Supply inventory", "folder": {"api_identifier": "lib_Demo"},
               "editURL": "/member/f/etr_Demo-inventory/edit", "entryDays": [
-                  {"title": "Storage", "note": {"noteParts": [{"type": "text", "text": "Shelf A"}]}}]}
+                  {"title": "Storage", "note": {"noteParts": [{"type": "text", "text": "Shelf A"}, {"type": "table", "table": {
+                      "name": "Mix", "table": [[{"text": "2"}, {"text": ""}, {"text": "=A1*3"}, {"text": "=A1*B1"}, {"text": "=A1+1"}]]}}]}}],
+              # Benchling's saved evaluation: a result, an error, and one cell it did not save.
+              "noteRuntimeSnapshot": {"evaluationSnapshot": {"Mix": [[
+                  {"value": {"type": "NUMBER", "rawValue": 2}}, {"value": {"type": "STRING", "rawValue": ""}},
+                  {"value": {"type": "NUMBER", "rawValue": 6}},
+                  {"value": {"type": "STRING", "rawValue": "#VALUE!"}, "error": {"type": "Value error"}}, {}]]}}}
     url = "https://desk-smoke.benchling.com/member/f/etr_Demo-inventory/edit"
     cli = ["playwright-cli", "-s=" + session_name(workspace)]
     run(*cli, "open", "about:blank", cwd=workspace)
@@ -82,6 +88,11 @@ def check(workspace):
                 await page.getByRole("tab", {name:"Explorer"}).waitFor();
                 const frame = page.frameLocator("iframe[src*=reader]");
                 await frame.getByText("Shelf A", {exact:true}).first().waitFor();
+                const formulas = await frame.locator(".doc-table .cell--formula").evaluateAll(cells => cells.map(c =>
+                  [c.innerText, c.title, getComputedStyle(c).cursor, getComputedStyle(c).backgroundColor === "rgb(255, 228, 228)"]));
+                if (JSON.stringify(formulas) !== JSON.stringify(
+                  [["6", "=A1*3", "help", false], ["#VALUE!", "=A1*B1", "help", true], ["3", "=A1+1", "help", false]]))
+                  throw Error("Formula cells at width " + width + ": " + JSON.stringify(formulas));
                 await page.evaluate(() => document.fonts.ready);
                 const geometry = () => page.locator(".desk-tab, #desk-new").evaluateAll(nodes =>
                   nodes.map(n => [n.offsetLeft, n.offsetTop, n.offsetWidth, n.offsetHeight]));
