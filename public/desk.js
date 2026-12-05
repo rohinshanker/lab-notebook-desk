@@ -140,12 +140,59 @@ export function findDocuments(headers, term, limit = MAX_RESULTS) {
   return headers.filter((h) => h.title.toLowerCase().includes(query) || h.id.toLowerCase() === query).slice(0, limit);
 }
 
+// ---------------------------------------------------------------- overflow
+
+// The tab order is one array: the first `shown` tabs are the strip, left to
+// right, and the rest are the "More open tabs" list, top first. Only the order
+// is saved; last-used times live in memory.
+
+/** Moves a listed `tab` to the end of the strip. Returns {order, shown}; `order` is not changed. */
+export function promote(order, shown, tab) {
+  const index = order.indexOf(tab);
+  if (index < shown) return { order, shown };
+  const next = order.filter((item) => item !== tab);
+  next.splice(shown, 0, tab);
+  return { order: next, shown: shown + 1 };
+}
+
+/**
+ * Fits the strip to its measured room. While `fits(order, count)` is false,
+ * the least recently used strip tab (lowest `used`, leftmost on ties) that is
+ * neither pinned nor `active` moves to the top of the list; then tabs return
+ * from the top of the list while they fit. Returns {order, shown}.
+ */
+export function fitTabs(order, shown, { pinned, active, used, fits }) {
+  const next = [...order];
+  let count = shown;
+  while (!fits(next, count)) {
+    let victim = -1;
+    for (let i = 0; i < count; i += 1) {
+      const tab = next[i];
+      if (!pinned(tab) && tab !== active && (victim < 0 || used(tab) < used(next[victim]))) victim = i;
+    }
+    if (victim < 0) break;
+    next.splice(count - 1, 0, ...next.splice(victim, 1));
+    count -= 1;
+  }
+  while (count < next.length && fits(next, count + 1)) count += 1;
+  return { order: next, shown: count };
+}
+
+/** Accessible name of the overflow button. */
+export function moreLabel(count) {
+  return `${count} more open tab${count === 1 ? "" : "s"}`;
+}
+
 // ---------------------------------------------------------------- shell
 
 export function createDesk(root = document, { storage = sessionStorage, fetchImpl = fetch.bind(globalThis) } = {}) {
   const $ = (id) => root.getElementById(id);
   const ui = {
     tablist: $("desk-tabs"),
+    more: $("desk-more"),
+    moreCount: $("desk-more-count"),
+    moreList: $("desk-more-list"),
+    moreRows: $("desk-more-rows"),
     panels: $("desk-panels"),
     add: $("desk-new"),
     launcher: $("desk-launcher"),
@@ -158,6 +205,9 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
   const tabs = [];
   let active = null;
   let serial = 0;
+  let shown = 0; // tabs[0..shown) are the strip; the rest are the overflow list
+  let clock = 0; // last-used stamps
+  let settling = false; // the shell is moving focus within the list itself
   let library = null;
 
   function el(tag, props = {}, ...children) {
@@ -233,16 +283,25 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
   function sync(tab) {
     tab.label = labelOf(tab);
     const docKind = docKindOf(tab);
+    let resized = tab.text.textContent !== tab.label;
     if (docKind !== (tab.docKind || "")) {
       tab.docKind = docKind;
-      const icon = tabIcon(tab);
-      tab.icon.replaceWith(icon);
-      tab.icon = icon;
+      for (const key of ["icon", "rowIcon"]) {
+        const icon = tabIcon(tab);
+        tab[key].replaceWith(icon);
+        tab[key] = icon;
+      }
+      resized = true;
     }
     tab.text.textContent = tab.label;
+    tab.rowText.textContent = tab.label;
     tab.button.title = tab.label;
     tab.frame.title = tab.label;
-    if (tab.close) tab.close.setAttribute("aria-label", `Close ${tab.label}`);
+    if (tab.close) {
+      tab.close.setAttribute("aria-label", `Close ${tab.label}`);
+      tab.rowClose.setAttribute("aria-label", `Close ${tab.label}`);
+    }
+    if (resized) layout();
     if (tab === active) {
       root.title = `${tab.label} · Notebook Desk`;
       const hash = hashFor(tab.kind, currentId(tab), currentUrl(tab));
@@ -280,7 +339,8 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     sync(tab);
   }
 
-  function addTab(kind, url, { show = true, label = "", docKind = "" } = {}) {
+  /** Adds a tab at `at` in the order (default: the end); `layout()` places it in the strip or the list. */
+  function addTab(kind, url, { show = true, label = "", docKind = "", at = tabs.length } = {}) {
     serial += 1;
     const tabId = `desk-tab-${serial}`;
     const panelId = `desk-panel-${serial}`;
@@ -294,11 +354,17 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
       tab.text,
     );
     tab.item = el("div", { className: `desk-tab desk-tab-${kind}`, role: "presentation" }, tab.button);
+    tab.rowIcon = tabIcon(tab);
+    tab.rowText = el("span", { className: "desk-more-label", text: tab.label });
+    tab.rowOpen = el("button", { type: "button", className: "desk-more-open" }, tab.rowIcon, tab.rowText);
+    tab.row = el("li", { className: "desk-more-row" }, tab.rowOpen);
     if (kind === "reader") {
       tab.button.setAttribute("aria-keyshortcuts", "Delete");
       tab.close = el("button", { type: "button", className: "desk-tab-close", tabIndex: -1, title: "Close tab (Delete)" });
       tab.close.addEventListener("click", () => closeTab(tab));
       tab.item.append(tab.close);
+      tab.rowClose = el("button", { type: "button", className: "desk-more-close", title: "Close tab (Delete)" });
+      tab.row.append(tab.rowClose);
     } else {
       tab.item.classList.add("desk-tab-pinned");
     }
@@ -314,7 +380,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     });
     ui.tablist.append(tab.item);
     ui.panels.append(tab.panel);
-    tabs.push(tab);
+    tabs.splice(at, 0, tab);
     if (show) load(tab);
     return tab;
   }
@@ -331,8 +397,9 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
       tab.button.tabIndex = 0;
       tab.panel.inert = false;
       load(tab);
-      tab.item.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
+    tab.used = ++clock;
+    reveal(tab);
     if (focus) tab.button.focus();
     sync(tab);
   }
@@ -340,14 +407,189 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
   function closeTab(tab) {
     const index = tabs.indexOf(tab);
     tabs.splice(index, 1);
+    if (index < shown) shown -= 1;
     tab.item.remove();
     tab.panel.remove();
+    tab.row.remove();
     if (tab === active) {
       active = null;
-      activate(tabs[Math.min(index, tabs.length - 1)], true);
+      activate(tabs[Math.min(index, shown - 1)], true);
     } else {
+      layout();
       save();
     }
+  }
+
+  // ---- overflow
+
+  /** Runs `change` without the focus moves it makes closing the overflow list. */
+  function settle(change) {
+    const outer = settling;
+    settling = true;
+    try {
+      change();
+    } finally {
+      settling = outer;
+    }
+  }
+
+  /** Puts `nodes` in `parent` in order, removing the rest, and keeps focus on a moved node. */
+  function reorder(parent, nodes) {
+    settle(() => {
+      const focused = root.activeElement;
+      for (const child of [...parent.children]) if (!nodes.includes(child)) child.remove();
+      nodes.forEach((node, i) => {
+        if (parent.children[i] !== node) parent.insertBefore(node, parent.children[i] || null);
+      });
+      if (focused?.isConnected && root.activeElement !== focused) focused.focus({ preventScroll: true });
+    });
+  }
+
+  /**
+   * Stores each tab's natural width (up to its max-width) as --tab-natural;
+   * desk.css floors a crowded tab at the smaller of that and --tab-min.
+   */
+  function measure() {
+    const items = tabs.map((tab) => tab.item);
+    const hidden = items.map((item) => item.hidden);
+    ui.tablist.classList.add("desk-tabs-measure");
+    for (const item of items) item.hidden = false;
+    const widths = items.map((item) => item.getBoundingClientRect().width);
+    items.forEach((item, i) => {
+      item.hidden = hidden[i];
+      item.style.setProperty("--tab-natural", `${widths[i]}px`);
+    });
+    ui.tablist.classList.remove("desk-tabs-measure");
+  }
+
+  /** Shows the first `count` tabs of `order` in the strip and the overflow button for the rest. */
+  function arrange(order, count) {
+    reorder(ui.tablist, order.map((tab) => tab.item));
+    order.forEach((tab, i) => (tab.item.hidden = i >= count));
+    const listed = order.length - count;
+    ui.more.hidden = listed === 0;
+    ui.moreCount.textContent = String(listed);
+    ui.more.setAttribute("aria-label", moreLabel(listed));
+    ui.more.title = moreLabel(listed);
+    ui.tablist.classList.remove("desk-tabs-tight", "desk-tabs-tighter");
+  }
+
+  const overflows = () => ui.tablist.scrollWidth > ui.tablist.clientWidth;
+
+  /** Splits the tabs between the strip and the list by measured width (see fitTabs). */
+  function layout() {
+    measure();
+    const fitted = fitTabs(tabs, shown, {
+      pinned: (tab) => !tab.close,
+      active,
+      used: (tab) => tab.used || 0,
+      fits: (order, count) => {
+        arrange(order, count);
+        return !overflows();
+      },
+    });
+    tabs.splice(0, tabs.length, ...fitted.order);
+    shown = fitted.shown;
+    arrange(tabs, shown);
+    // Pinned tabs and the active tab alone wider than the strip: the active
+    // tab, then if need be every tab, may shrink below its floor.
+    ui.tablist.classList.toggle("desk-tabs-tight", overflows());
+    ui.tablist.classList.toggle("desk-tabs-tighter", overflows());
+    const listed = tabs.slice(shown);
+    reorder(ui.moreRows, listed.map((tab) => tab.row));
+    if (!listed.length) hideMore(false);
+  }
+
+  /** Brings a listed tab to the end of the strip; the layout then makes room. */
+  function reveal(tab) {
+    const promoted = promote(tabs, shown, tab);
+    tabs.splice(0, tabs.length, ...promoted.order);
+    shown = promoted.shown;
+    layout();
+  }
+
+  const listed = () => tabs.slice(shown);
+
+  function moreOpen() {
+    return !ui.moreList.hidden;
+  }
+
+  function showMore() {
+    hideLauncher(false);
+    ui.moreList.hidden = false;
+    ui.more.setAttribute("aria-expanded", "true");
+    listed()[0]?.rowOpen.focus();
+  }
+
+  function hideMore(returnFocus) {
+    if (!moreOpen()) return;
+    ui.moreList.hidden = true;
+    ui.more.setAttribute("aria-expanded", "false");
+    if (returnFocus) ui.more.focus();
+  }
+
+  /** Closes a listed tab, keeping the list open on the neighbouring row. */
+  function closeListed(tab, onClose) {
+    const at = listed().indexOf(tab);
+    settle(() => closeTab(tab));
+    const rest = listed();
+    if (!rest.length) {
+      hideMore(false);
+      ui.add.focus();
+      return;
+    }
+    const next = rest[Math.min(at, rest.length - 1)];
+    (onClose ? next.rowClose || next.rowOpen : next.rowOpen).focus();
+  }
+
+  function onMoreClick(event) {
+    const tab = listed().find((item) => item.row.contains(event.target));
+    if (!tab || !event.target.closest("button")) return;
+    if (tab.rowClose?.contains(event.target)) {
+      closeListed(tab, true);
+    } else {
+      hideMore(false);
+      activate(tab, true);
+    }
+  }
+
+  function onMoreKey(event) {
+    const rows = listed();
+    const at = rows.findIndex((tab) => tab.row.contains(event.target));
+    const moves = { ArrowUp: Math.max(at - 1, 0), ArrowDown: Math.min(at + 1, rows.length - 1), Home: 0, End: rows.length - 1 };
+    if (event.key === "Escape") {
+      event.preventDefault();
+      hideMore(true);
+    } else if (event.key in moves && at >= 0) {
+      event.preventDefault();
+      rows[moves[event.key]].rowOpen.focus();
+    } else if (event.key === "Delete" && at >= 0 && rows[at].close) {
+      event.preventDefault();
+      closeListed(rows[at], event.target === rows[at].rowClose);
+    }
+  }
+
+  function onMoreButtonKey(event) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (moreOpen()) listed()[0]?.rowOpen.focus();
+      else showMore();
+    } else if (event.key === "Escape" && moreOpen()) {
+      event.preventDefault();
+      hideMore(true);
+    }
+  }
+
+  /**
+   * Closes the list when focus leaves it and its button. Presses on them keep
+   * focus where it is (see bind), so only keyboard moves and the shell's own
+   * focus changes reach here; outside presses, a click into a tab's page
+   * (window blur) and Escape close the list elsewhere.
+   */
+  function onMoreFocusOut(event) {
+    const next = event.relatedTarget;
+    if (settling || ui.moreList.contains(next) || next === ui.more) return;
+    hideMore(false);
   }
 
   /** Reuse each pinned tab and any open reader already showing the requested record. */
@@ -374,9 +616,12 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
       return source;
     }
     let tab = tabs.find((t) => t.kind === "reader" && currentId(t) === route.id);
-    if (!tab) tab = addTab(route.kind, route.url);
-    if (background) save();
-    else activate(tab, false);
+    if (!tab) tab = addTab(route.kind, route.url, { at: shown });
+    if (!background) activate(tab, false);
+    else {
+      layout();
+      save();
+    }
     return tab;
   }
 
@@ -400,17 +645,19 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
 
   // ---- keyboard
 
+  /** Arrow keys, Home and End move across the strip; the list has its own keys. */
   function onTabKey(event) {
-    const index = tabs.findIndex((tab) => tab.button === event.target);
+    const strip = tabs.slice(0, shown);
+    const index = strip.findIndex((tab) => tab.button === event.target);
     if (index < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
-    const last = tabs.length - 1;
+    const last = strip.length - 1;
     const moves = { ArrowLeft: index === 0 ? last : index - 1, ArrowRight: index === last ? 0 : index + 1, Home: 0, End: last };
     if (event.key in moves) {
       event.preventDefault();
-      activate(tabs[moves[event.key]], true);
-    } else if (event.key === "Delete" && tabs[index].close) {
+      activate(strip[moves[event.key]], true);
+    } else if (event.key === "Delete" && strip[index].close) {
       event.preventDefault();
-      closeTab(tabs[index]);
+      closeTab(strip[index]);
     }
   }
 
@@ -421,6 +668,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
   }
 
   function showLauncher() {
+    hideMore(false);
     ui.launcher.hidden = false;
     ui.add.setAttribute("aria-expanded", "true");
     const button = ui.add.getBoundingClientRect();
@@ -475,8 +723,10 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
         );
         const choose = (event) => {
           const background = event.button === 1 || event.metaKey || event.ctrlKey;
-          openRoute(routeFor(docUrl(header.id), location.href), { background });
-          if (!background) hideLauncher(false);
+          const tab = openRoute(routeFor(docUrl(header.id), location.href), { background });
+          if (background) return;
+          hideLauncher(false);
+          activate(tab, true);
         };
         button.addEventListener("click", choose);
         button.addEventListener("auxclick", (event) => event.button === 1 && choose(event));
@@ -515,21 +765,46 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
       hideLauncher(false);
       activate(addTab("reader", PAGES.reader), true);
     });
+    ui.more.addEventListener("click", () => (moreOpen() ? hideMore(true) : showMore()));
+    ui.more.addEventListener("keydown", onMoreButtonKey);
+    ui.moreList.addEventListener("click", onMoreClick);
+    ui.moreList.addEventListener("keydown", onMoreKey);
+    for (const node of [ui.more, ui.moreList]) {
+      node.addEventListener("focusout", onMoreFocusOut);
+      // A press on the list or its button leaves focus alone: WebKit's mousedown
+      // would blur the focused row and focus nothing. Clicks move focus instead.
+      node.addEventListener("mousedown", (event) => event.preventDefault());
+    }
     root.addEventListener("pointerdown", (event) => {
       if (launcherOpen() && !ui.launcher.contains(event.target) && !ui.add.contains(event.target)) hideLauncher(false);
+      if (moreOpen() && !ui.moreList.contains(event.target) && !ui.more.contains(event.target)) hideMore(false);
     });
     // Focus moving into a tab's frame blurs the shell window.
-    window.addEventListener("blur", () => hideLauncher(false));
+    window.addEventListener("blur", () => {
+      hideLauncher(false);
+      hideMore(false);
+    });
     window.addEventListener("hashchange", () => openRoute(routeFor(location.href, location.href)));
     window.addEventListener("pagehide", save);
   }
 
   function start() {
     bind();
-    for (const saved of restoreTabs(storage.getItem(STORAGE_KEY), location.href)) addTab(saved.kind, saved.url, { show: false, label: saved.label, docKind: saved.docKind });
+    let stored = null;
+    try {
+      stored = storage.getItem(STORAGE_KEY);
+    } catch {
+      // Storage may be disabled; start with the default tabs.
+    }
+    for (const saved of restoreTabs(stored, location.href)) addTab(saved.kind, saved.url, { show: false, label: saved.label, docKind: saved.docKind });
+    // The saved order's longest prefix that fits becomes the strip.
+    shown = tabs.filter((tab) => !tab.close).length;
+    layout();
     // Explorer always loads, so its startup focus never lands after a later tab switch.
     load(tabs[0]);
     openRoute(routeFor(location.href, location.href));
+    new ResizeObserver(layout).observe(ui.tablist.parentElement);
+    root.fonts?.ready.then(layout);
   }
 
   return { start, open, tabs, openRoute };

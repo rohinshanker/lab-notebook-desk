@@ -18,6 +18,13 @@
       </div>
       <div class="desk-strip">
         <div class="desk-tabs" id="desk-tabs" role="tablist" aria-label="Open tabs"></div>
+        <button type="button" class="desk-more" id="desk-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="desk-more-list" hidden>
+          <span class="desk-more-caret" aria-hidden="true">▼</span><span id="desk-more-count"></span>
+        </button>
+        <section class="window desk-more-list" id="desk-more-list" role="dialog" aria-labelledby="desk-more-title" hidden>
+          <h2 class="desk-more-title" id="desk-more-title">More open tabs</h2>
+          <ul class="desk-more-rows" id="desk-more-rows"></ul>
+        </section>
         <button type="button" class="desk-new" id="desk-new" title="New tab" aria-haspopup="dialog" aria-expanded="false" aria-controls="desk-launcher">
           <span aria-hidden="true">+</span><span class="visually-hidden">New tab</span>
         </button>

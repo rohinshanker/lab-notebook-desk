@@ -43,6 +43,9 @@ def serve(workspace, config):
 def check(workspace):
     config_path = workspace / "desk.json"
     config = setup_workspace(config_path, "Demo workspace", "lib_Demo")
+    (workspace / "files" / "Analysis").mkdir()
+    (workspace / "files" / "Analysis" / "notebook.ipynb").write_text("{}", encoding="utf-8")
+    (workspace / "files" / "plate.csv").write_text("well,od\n", encoding="utf-8")
     record = {"id": "etr_Demo", "name": "Supply inventory", "folder": {"api_identifier": "lib_Demo"},
               "editURL": "/member/f/etr_Demo-inventory/edit", "entryDays": [
                   {"title": "Storage", "note": {"noteParts": [{"type": "text", "text": "Shelf A"}]}}]}
@@ -88,6 +91,13 @@ def check(workspace):
                   throw Error("Switching tabs changed their layout at width " + width);
                 if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
                   throw Error("Desk overflows the viewport");
+                // The strip never scrolls or clips a tab; tabs that do not fit wait in the overflow list.
+                if (await page.evaluate(() => {
+                  const strip = document.getElementById("desk-tabs"), right = strip.getBoundingClientRect().right;
+                  return strip.scrollWidth > strip.clientWidth ||
+                    [...strip.querySelectorAll(".desk-tab:not([hidden])")].some(tab => tab.getBoundingClientRect().right > right + 0.5);
+                }))
+                  throw Error("The tab strip clips a tab at width " + width);
               }
               await page.goto(BASE + "/file-types.html");
               await page.locator("img").last().waitFor({state:"attached"});
@@ -100,10 +110,29 @@ def check(workspace):
             output = run(*cli, "--raw", "run-code", script, cwd=workspace)
             if output.strip().strip('"') != "ok":
                 raise RuntimeError("Browser checks did not finish: " + output)
+            # The Figure Creator and Explorer checks run in parts, each well within the time limit.
             figure_test = (ROOT / "tests/figure-browser.js").read_text(encoding="utf-8")
-            script = f"page => ({figure_test})(page, {json.dumps(local)}, {json.dumps(str(workspace))})"
-            if run(*cli, "--raw", "run-code", script, cwd=workspace, timeout=110).strip().strip('"') != "ok":
-                raise RuntimeError("Figure Creator checks did not finish")
+            for part in (1280, 375, "startup"):
+                script = f"page => ({figure_test})(page, {json.dumps(local)}, {json.dumps(str(workspace))}, {json.dumps(part)})"
+                if run(*cli, "--raw", "run-code", script, cwd=workspace, timeout=110).strip().strip('"') != "ok":
+                    raise RuntimeError(f"Figure Creator checks did not finish: {part}")
+            # The desk shell and tab overflow checks run in parts too.
+            shell_test = (ROOT / "tests/shell-browser.js").read_text(encoding="utf-8")
+            for sizes in ([[375, 812], [768, 1024]], [[1280, 800], [1440, 900]]):
+                script = f"page => ({shell_test})(page, {json.dumps(local)}, {json.dumps(sizes)})"
+                if run(*cli, "--raw", "run-code", script, cwd=workspace, timeout=110).strip().strip('"') != "ok":
+                    raise RuntimeError(f"Desk shell checks did not finish at {sizes}")
+            explorer_test = (ROOT / "tests/explorer-browser.js").read_text(encoding="utf-8")
+            for part in ("navigation", "tree", "links", "focus"):
+                script = f"page => ({explorer_test})(page, {json.dumps(local)}, {json.dumps(part)})"
+                if run(*cli, "--raw", "run-code", script, cwd=workspace, timeout=110).strip().strip('"') != "ok":
+                    raise RuntimeError(f"Explorer checks did not finish: {part}")
+            overflow_test = (ROOT / "tests/tab-overflow-browser.js").read_text(encoding="utf-8")
+            for part in ([[375, 812, True], [768, 1024, False]], [[759, 900, False], [760, 900, False]],
+                         [[761, 900, False], [1280, 800, False], [1440, 900, False]], "presses"):
+                script = f"page => ({overflow_test})(page, {json.dumps(local)}, {json.dumps(part)})"
+                if run(*cli, "--raw", "run-code", script, cwd=workspace, timeout=110).strip().strip('"') != "ok":
+                    raise RuntimeError(f"Tab overflow checks did not finish: {part}")
             for width in (1280, 375):
                 png = (workspace / f"download-{width}.png").read_bytes()
                 if png[:16] != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" or min(struct.unpack(">II", png[16:24])) < 400:
@@ -115,4 +144,4 @@ def check(workspace):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as scratch:
         check(Path(scratch))
-    print("Synthetic authenticated pull, idempotent refresh, reader at four widths and icon gallery passed. Figure Creator passed desktop and phone PNG export checks.")
+    print("Synthetic authenticated pull, idempotent refresh, reader at four widths and icon gallery passed. Figure Creator passed desktop and phone PNG export checks. Desk shell checks passed at four widths. Tab overflow checks passed at seven widths.")

@@ -7,7 +7,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 KINDS = {"prt": "Protocol", "etr": "Note", "seq": "Sequence"}
 RECORD_ID = re.compile(r"(prt|etr|seq)_[A-Za-z0-9]+")
@@ -53,9 +53,13 @@ def utf16_length(text):
 
 
 def linked_record(url):
-    """Return the Benchling record id named in a URL path, if any."""
-    ids = [m[0] for m in map(LINKED_ID.match, urlsplit(url).path.split("/")) if m]
-    return ids[-1] if ids else None
+    """Return the Benchling record id named in a URL path, else in a share link's item_id, if any."""
+    parts = urlsplit(url)
+    ids = [m[0] for m in map(LINKED_ID.match, parts.path.split("/")) if m]
+    if ids:
+        return ids[-1]
+    item = parse_qs(parts.query).get("item_id", [""])[0]
+    return item if LINKED_ID.fullmatch(item) else None
 
 
 def link_ranges(formats, low, high, shift=0, *, origin="https://benchling.com"):
@@ -292,8 +296,27 @@ def sections_for(record, calculator=False):
     return [out.section()]
 
 
+def outgoing_records(raw, name):
+    """Return the ids of other records that a record's displayed Benchling links name.
+
+    An unreadable layout keeps its record in the index without links; the
+    warning names only the snapshot file `name` and the exception type.
+    """
+    try:
+        sections = sections_for(raw)
+    except (ValueError, AttributeError, KeyError, TypeError) as exc:
+        logging.warning("Leaving out links of unreadable local snapshot %s (%s)", name, type(exc).__name__)
+        return frozenset()
+    return frozenset(link["record"] for section in sections for block in section["blocks"]
+                     for link in block.get("links", ()) if "record" in link) - {raw["id"]}
+
+
 class Catalog:
-    """A process-local, incremental index. Never read paths supplied by the browser."""
+    """A process-local, incremental index. Never read paths supplied by the browser.
+
+    Each active record's outgoing record links are cached with its snapshot, and
+    every scan inverts them into `linkedFrom` for document responses.
+    """
 
     def __init__(self, root, project_id, recheck_seconds=2, *, calculator_protocols=()):
         self.root = Path(root)
@@ -301,6 +324,7 @@ class Catalog:
         self.project_id = project_id
         self.recheck_seconds = recheck_seconds
         self._records = {}
+        self._incoming = {}
         self._next_check = 0
         self._lock = threading.RLock()
 
@@ -322,16 +346,22 @@ class Catalog:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 folders = project_folders(raw.get("folder"), self.project_id)
                 if raw.get("id") != path.stem or folders is None or raw.get("archiveRecord"):
-                    records[path.stem] = (stamp, None, None)
+                    records[path.stem] = (stamp, None, None, frozenset())
                     continue
                 header = {"id": path.stem, "title": raw["name"], "kind": KINDS[match[1]],
                           "folders": folders, "updated": raw.get("modified_at") or "",
                           "saved": datetime.fromtimestamp(stat.st_mtime, timezone.utc).date().isoformat(),
                           "url": source_url(raw.get("editURL"))}
-                records[path.stem] = (stamp, header, raw)
+                records[path.stem] = (stamp, header, raw, outgoing_records(raw, path.name))
             except (OSError, ValueError, AttributeError, KeyError, TypeError) as exc:
                 logging.warning("Skipping unreadable local snapshot %s (%s)", path.name, type(exc).__name__)
         self._records = records
+        incoming = {}
+        for _, header, _, targets in records.values():
+            for target in targets if header else ():
+                incoming.setdefault(target, []).append({key: header[key] for key in ("id", "title", "kind")})
+        self._incoming = {target: sorted(sources, key=lambda d: (d["title"].casefold(), d["id"]))
+                          for target, sources in incoming.items()}
         self._next_check = time.monotonic() + self.recheck_seconds
 
     def index(self, refresh=False):
@@ -346,5 +376,6 @@ class Catalog:
             record = self._records.get(record_id)
             if not record or not record[1]:
                 raise FileNotFoundError("No active local copy of that project record.")
-            _, header, raw = record
-            return dict(header, sections=sections_for(raw, record_id in self.calculator_protocols))
+            _, header, raw, _ = record
+            return dict(header, sections=sections_for(raw, record_id in self.calculator_protocols),
+                        linkedFrom=self._incoming.get(record_id, []))

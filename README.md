@@ -26,8 +26,9 @@ The repository includes skills for **Benchling sign-in**, **notebook import** an
 
 ## At the bench
 
-- **Read** preserves section hierarchy, linked records and horizontally scrollable tables. **Save** downloads a standalone HTML reader. For live phone access, use your existing private route to the computer; phone localhost refers to the phone.
+- **Read** preserves section hierarchy, linked records and horizontally scrollable tables. An open protocol lists **Linked Entries** in the sidebar: the records it links to and the saved records that link to it, which `/api/document` reports as `linkedFrom` (the data contract is at the top of [reader.js](public/reader.js)). **Save** downloads a standalone HTML reader. For live phone access, use your existing private route to the computer; phone localhost refers to the phone.
 - **Calculate** enables temporary inputs on supported formula tables for the protocols you choose in `desk.json`. An offline export includes the calculator.
+- **Calculator**, or any highlighted quantity, opens the Unit Calculator. **Convert** takes a unit family, then a scale on each side, and shows the arithmetic under the result; a pasted `1,000` or `1e-3` reads as a number, a decimal comma does not. Every entry and answer is 0 or has a size from 10⁻¹⁵ to 10¹⁵, and an entry has at most 40 characters; anything else gets a message in words. The arithmetic is exact in decimals, and each shown number is rounded once to 12 significant digits, halves away from zero. **Stock dilution** gives the volume of an N× stock, and of diluent, that makes a total volume at a final strength. **Save** files carry both tabs.
 - **Figure Creator → PCR cycle** starts with a blank program. On a phone, enter hold times in whole seconds. Typing `90` displays `1:30`. You can also enter `m:ss` or `h:mm:ss`. Use **Add GOTO** for repeats. A GOTO with 19 extra repeats runs the repeated block 20 times. **Download PNG** saves the complete diagram for insertion into Benchling.
 - **Source** opens the original record. The included import workflow reads cloud records and writes local snapshots. The curation skill guides the agent through a specifically requested cloud edit and a saved-state check in the original Benchling editor.
 
@@ -35,6 +36,6 @@ The repository includes skills for **Benchling sign-in**, **notebook import** an
 
 ## Checks
 
-Run `python3 -m unittest discover -s tests` then `node --test tests/*.test.mjs` and `node tools/icons.mjs check` from the checkout. The Python workflow tests use synthetic records and temporary directories.
+Run `python3 -m unittest discover -s tests` then `node --test tests/*.test.mjs` and `node tools/icons.mjs check` from the checkout. The Python workflow tests use synthetic records and temporary directories. `tests/calculator-reference.json` holds the Unit Calculator's expected text, worked out with Python's `decimal`; after a deliberate change to its wording or rules, regenerate it with `python3 tests/calculator_reference.py`.
 
 With Chromium and Playwright CLI installed, run `python3 tests/browser_smoke.py` for a real browser check of a simulated Benchling import and the reader at four viewport widths, plus desktop and phone-sized figure downloads. Its synthetic tenant is intercepted inside the test browser.

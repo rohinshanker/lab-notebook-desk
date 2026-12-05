@@ -1,6 +1,11 @@
 /* Notebook Desk tab shell. Theme primitives live in theme.css; pages inside
    tabs adapt through embed.css. */
 
+/* Contain the window's margins so the page is exactly one viewport tall. */
+.desk-body {
+  display: flow-root;
+}
+
 .desk {
   display: flex;
   flex-direction: column;
@@ -15,8 +20,11 @@
   font-size: 11px;
 }
 
-/* Tab strip */
+/* Tab strip. Crowded tabs shrink together, each down to the smaller of
+   --tab-min and its natural width (--tab-natural, measured by desk.js);
+   tabs that still do not fit move to the "More open tabs" list. */
 .desk-strip {
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: 2px;
@@ -25,26 +33,22 @@
 }
 
 .desk-tabs {
+  --tab-min: 120px;
   display: flex;
+  flex: 0 1 auto;
   align-items: flex-end;
   min-width: 0;
   padding-top: 2px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-
-/* Keep horizontal scrolling for crowded strips without covering their labels. */
-.desk-tabs::-webkit-scrollbar {
-  display: none;
+  overflow: hidden;
 }
 
 .desk-tab {
   position: relative;
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
   gap: 2px;
+  min-width: min(var(--tab-natural, var(--tab-min)), var(--tab-min));
   max-width: 230px;
   min-height: 24px;
   padding: 1px 4px 1px 2px;
@@ -52,6 +56,19 @@
   --tab-top: var(--button-highlight);
   box-shadow: inset 0 2px var(--tab-top), inset 1px 1px var(--button-highlight),
     inset -1px 0 var(--window-frame), inset -2px 0 var(--button-shadow);
+}
+
+/* Measuring: every tab at its natural width. */
+.desk-tabs-measure .desk-tab {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+/* Pinned tabs and the active tab alone overflow: the active tab goes below its
+   floor first, then, only on a strip too narrow for that, every tab. */
+.desk-tabs-tight .desk-tab:not(.desk-tab-pinned),
+.desk-tabs-tighter .desk-tab {
+  min-width: 0;
 }
 
 .desk-tab:has([aria-selected="true"]) {
@@ -82,6 +99,7 @@
 }
 
 .desk-tab-close,
+.desk-more-close,
 .title-bar-close {
   min-width: 16px;
   min-height: 14px;
@@ -93,6 +111,7 @@
   margin-left: auto;
 }
 
+.desk-more,
 .desk-new {
   flex: none;
   min-width: 23px;
@@ -100,6 +119,79 @@
   margin-bottom: 2px;
   padding: 0 6px;
   font-weight: 700;
+}
+
+.desk-more {
+  gap: 3px;
+}
+
+.desk-more-caret {
+  font-size: 9px;
+}
+
+/* Overflow list: below the strip, over the tab pages, under the launcher. */
+.desk-more-list {
+  position: absolute;
+  z-index: 9;
+  top: 100%;
+  right: 2px;
+  display: flex;
+  flex-direction: column;
+  width: min(330px, calc(100% - 4px));
+  max-height: min(360px, calc(100dvh - 80px));
+  box-shadow: var(--border-window), 3px 3px 0 rgb(0 0 0 / 35%);
+}
+
+.desk-more-title {
+  margin: 0;
+  padding: 2px 4px 4px;
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.desk-more-rows {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.desk-more-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.desk-more-open {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 4px;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+}
+
+.desk-more-open:active {
+  box-shadow: none;
+}
+
+.desk-more-label {
+  overflow-wrap: anywhere;
+}
+
+.desk-more-row:hover .desk-more-open,
+.desk-more-open:focus-visible {
+  background: var(--select-bg);
+  color: var(--select-fg);
+  outline: 1px dotted var(--select-fg);
+  outline-offset: -1px;
+}
+
+.desk-more-close {
+  flex: none;
 }
 
 /* Panels: inactive tabs stay laid out (keeping scroll and state) but hidden. */
@@ -224,6 +316,10 @@
 }
 
 @media (pointer: coarse) {
+  .desk-tabs {
+    --tab-min: 136px;
+  }
+
   .desk-tab {
     min-height: 32px;
   }
@@ -237,6 +333,16 @@
     min-height: 26px;
   }
 
+  .desk-more-close {
+    min-width: 28px;
+    min-height: 28px;
+  }
+
+  .desk-more-open {
+    min-height: 36px;
+  }
+
+  .desk-more,
   .desk-new {
     min-width: 36px;
     min-height: 32px;

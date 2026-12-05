@@ -1,0 +1,5528 @@
+{
+ "field": [
+  {
+   "value": "500",
+   "problem": null
+  },
+  {
+   "value": "1,000.5",
+   "problem": null
+  },
+  {
+   "value": ".5",
+   "problem": null
+  },
+  {
+   "value": "5.",
+   "problem": null
+  },
+  {
+   "value": "-0.75",
+   "problem": null
+  },
+  {
+   "value": "0",
+   "problem": null
+  },
+  {
+   "value": "0e-99999",
+   "problem": null
+  },
+  {
+   "value": "1e15",
+   "problem": null
+  },
+  {
+   "value": "-1e15",
+   "problem": null
+  },
+  {
+   "value": "1e-15",
+   "problem": null
+  },
+  {
+   "value": "1.000000000000001e15",
+   "problem": "Too large: use at most 10¹⁵"
+  },
+  {
+   "value": "9.99999999999999e-16",
+   "problem": "Too small: use at least 10⁻¹⁵"
+  },
+  {
+   "value": "1e308",
+   "problem": "Too large: use at most 10¹⁵"
+  },
+  {
+   "value": "1e-99999",
+   "problem": "Too small: use at least 10⁻¹⁵"
+  },
+  {
+   "value": "5e-324",
+   "problem": "Too small: use at least 10⁻¹⁵"
+  },
+  {
+   "value": "1.5.2",
+   "problem": "Enter a number like 2.5 or 1e-3"
+  },
+  {
+   "value": "٥",
+   "problem": "Enter a number like 2.5 or 1e-3"
+  },
+  {
+   "value": "1,5",
+   "problem": "Use a point for decimals: 1.5"
+  },
+  {
+   "value": "e5",
+   "problem": "Enter a number like 2.5 or 1e-3"
+  },
+  {
+   "value": "abc",
+   "problem": "Enter a number like 2.5 or 1e-3"
+  },
+  {
+   "value": "",
+   "problem": null
+  },
+  {
+   "value": "1.00000000000000000000000000000000000001",
+   "problem": null
+  },
+  {
+   "value": "1.000000000000000000000000000000000000001",
+   "problem": "Too long: use at most 40 characters"
+  },
+  {
+   "value": "1000000000000000.00000000000000000000001",
+   "problem": "Too large: use at most 10¹⁵"
+  },
+  {
+   "value": "                                                  5",
+   "problem": null
+  },
+  {
+   "value": "1e-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+   "problem": "Too long: use at most 40 characters"
+  },
+  {
+   "value": "1e9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+   "problem": "Too long: use at most 40 characters"
+  },
+  {
+   "value": "0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+   "problem": "Too long: use at most 40 characters"
+  }
+ ],
+ "convert": [
+  {
+   "value": "1",
+   "from": "nL",
+   "to": "nL",
+   "result": "1 nL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "nL",
+   "to": "nL",
+   "result": "500 nL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "nL",
+   "to": "nL",
+   "result": "2.5 nL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "nL",
+   "to": "nL",
+   "result": "0.001234 nL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "nL",
+   "to": "nL",
+   "result": "123,456,789 nL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "nL",
+   "to": "nL",
+   "result": "-0.75 nL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "nL",
+   "to": "nL",
+   "result": "0 nL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "nL",
+   "to": "µL",
+   "result": "0.001 µL",
+   "formula": [
+    "1 nL ÷ 1,000 = 0.001 µL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "nL",
+   "to": "µL",
+   "result": "0.5 µL",
+   "formula": [
+    "500 nL ÷ 1,000 = 0.5 µL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "nL",
+   "to": "µL",
+   "result": "0.0025 µL",
+   "formula": [
+    "2.5 nL ÷ 1,000 = 0.0025 µL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "nL",
+   "to": "µL",
+   "result": "0.000001234 µL",
+   "formula": [
+    "0.001234 nL ÷ 1,000 = 0.000001234 µL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "nL",
+   "to": "µL",
+   "result": "123,456.789 µL",
+   "formula": [
+    "123,456,789 nL ÷ 1,000 = 123,456.789 µL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "nL",
+   "to": "µL",
+   "result": "-0.00075 µL",
+   "formula": [
+    "-0.75 nL ÷ 1,000 = -0.00075 µL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "nL",
+   "to": "µL",
+   "result": "0 µL",
+   "formula": [
+    "0 nL ÷ 1,000 = 0 µL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "nL",
+   "to": "mL",
+   "result": "0.000001 mL",
+   "formula": [
+    "1 nL ÷ 1,000,000 = 0.000001 mL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "nL",
+   "to": "mL",
+   "result": "0.0005 mL",
+   "formula": [
+    "500 nL ÷ 1,000,000 = 0.0005 mL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "nL",
+   "to": "mL",
+   "result": "0.0000025 mL",
+   "formula": [
+    "2.5 nL ÷ 1,000,000 = 0.0000025 mL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "nL",
+   "to": "mL",
+   "result": "1.234 × 10⁻⁹ mL",
+   "formula": [
+    "0.001234 nL ÷ 1,000,000 = 1.234 × 10⁻⁹ mL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "nL",
+   "to": "mL",
+   "result": "123.456789 mL",
+   "formula": [
+    "123,456,789 nL ÷ 1,000,000 = 123.456789 mL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "nL",
+   "to": "mL",
+   "result": "-7.5 × 10⁻⁷ mL",
+   "formula": [
+    "-0.75 nL ÷ 1,000,000 = -7.5 × 10⁻⁷ mL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "nL",
+   "to": "mL",
+   "result": "0 mL",
+   "formula": [
+    "0 nL ÷ 1,000,000 = 0 mL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "nL",
+   "to": "L",
+   "result": "1 × 10⁻⁹ L",
+   "formula": [
+    "1 nL ÷ 10⁹ = 1 × 10⁻⁹ L",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "nL",
+   "to": "L",
+   "result": "5 × 10⁻⁷ L",
+   "formula": [
+    "500 nL ÷ 10⁹ = 5 × 10⁻⁷ L",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "nL",
+   "to": "L",
+   "result": "2.5 × 10⁻⁹ L",
+   "formula": [
+    "2.5 nL ÷ 10⁹ = 2.5 × 10⁻⁹ L",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "nL",
+   "to": "L",
+   "result": "1.234 × 10⁻¹² L",
+   "formula": [
+    "0.001234 nL ÷ 10⁹ = 1.234 × 10⁻¹² L",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "nL",
+   "to": "L",
+   "result": "0.123456789 L",
+   "formula": [
+    "123,456,789 nL ÷ 10⁹ = 0.123456789 L",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "nL",
+   "to": "L",
+   "result": "-7.5 × 10⁻¹⁰ L",
+   "formula": [
+    "-0.75 nL ÷ 10⁹ = -7.5 × 10⁻¹⁰ L",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "nL",
+   "to": "L",
+   "result": "0 L",
+   "formula": [
+    "0 nL ÷ 10⁹ = 0 L",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µL",
+   "to": "nL",
+   "result": "1,000 nL",
+   "formula": [
+    "1 µL × 1,000 = 1,000 nL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µL",
+   "to": "nL",
+   "result": "500,000 nL",
+   "formula": [
+    "500 µL × 1,000 = 500,000 nL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µL",
+   "to": "nL",
+   "result": "2,500 nL",
+   "formula": [
+    "2.5 µL × 1,000 = 2,500 nL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µL",
+   "to": "nL",
+   "result": "1.234 nL",
+   "formula": [
+    "0.001234 µL × 1,000 = 1.234 nL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µL",
+   "to": "nL",
+   "result": "123,456,789,000 nL",
+   "formula": [
+    "123,456,789 µL × 1,000 = 123,456,789,000 nL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µL",
+   "to": "nL",
+   "result": "-750 nL",
+   "formula": [
+    "-0.75 µL × 1,000 = -750 nL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µL",
+   "to": "nL",
+   "result": "0 nL",
+   "formula": [
+    "0 µL × 1,000 = 0 nL",
+    "1 µL = 1,000 nL"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µL",
+   "to": "µL",
+   "result": "1 µL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µL",
+   "to": "µL",
+   "result": "500 µL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µL",
+   "to": "µL",
+   "result": "2.5 µL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µL",
+   "to": "µL",
+   "result": "0.001234 µL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µL",
+   "to": "µL",
+   "result": "123,456,789 µL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µL",
+   "to": "µL",
+   "result": "-0.75 µL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µL",
+   "to": "µL",
+   "result": "0 µL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µL",
+   "to": "mL",
+   "result": "0.001 mL",
+   "formula": [
+    "1 µL ÷ 1,000 = 0.001 mL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µL",
+   "to": "mL",
+   "result": "0.5 mL",
+   "formula": [
+    "500 µL ÷ 1,000 = 0.5 mL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µL",
+   "to": "mL",
+   "result": "0.0025 mL",
+   "formula": [
+    "2.5 µL ÷ 1,000 = 0.0025 mL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µL",
+   "to": "mL",
+   "result": "0.000001234 mL",
+   "formula": [
+    "0.001234 µL ÷ 1,000 = 0.000001234 mL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µL",
+   "to": "mL",
+   "result": "123,456.789 mL",
+   "formula": [
+    "123,456,789 µL ÷ 1,000 = 123,456.789 mL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µL",
+   "to": "mL",
+   "result": "-0.00075 mL",
+   "formula": [
+    "-0.75 µL ÷ 1,000 = -0.00075 mL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µL",
+   "to": "mL",
+   "result": "0 mL",
+   "formula": [
+    "0 µL ÷ 1,000 = 0 mL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µL",
+   "to": "L",
+   "result": "0.000001 L",
+   "formula": [
+    "1 µL ÷ 1,000,000 = 0.000001 L",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µL",
+   "to": "L",
+   "result": "0.0005 L",
+   "formula": [
+    "500 µL ÷ 1,000,000 = 0.0005 L",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µL",
+   "to": "L",
+   "result": "0.0000025 L",
+   "formula": [
+    "2.5 µL ÷ 1,000,000 = 0.0000025 L",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µL",
+   "to": "L",
+   "result": "1.234 × 10⁻⁹ L",
+   "formula": [
+    "0.001234 µL ÷ 1,000,000 = 1.234 × 10⁻⁹ L",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µL",
+   "to": "L",
+   "result": "123.456789 L",
+   "formula": [
+    "123,456,789 µL ÷ 1,000,000 = 123.456789 L",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µL",
+   "to": "L",
+   "result": "-7.5 × 10⁻⁷ L",
+   "formula": [
+    "-0.75 µL ÷ 1,000,000 = -7.5 × 10⁻⁷ L",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µL",
+   "to": "L",
+   "result": "0 L",
+   "formula": [
+    "0 µL ÷ 1,000,000 = 0 L",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mL",
+   "to": "nL",
+   "result": "1,000,000 nL",
+   "formula": [
+    "1 mL × 1,000,000 = 1,000,000 nL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mL",
+   "to": "nL",
+   "result": "500,000,000 nL",
+   "formula": [
+    "500 mL × 1,000,000 = 500,000,000 nL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mL",
+   "to": "nL",
+   "result": "2,500,000 nL",
+   "formula": [
+    "2.5 mL × 1,000,000 = 2,500,000 nL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mL",
+   "to": "nL",
+   "result": "1,234 nL",
+   "formula": [
+    "0.001234 mL × 1,000,000 = 1,234 nL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mL",
+   "to": "nL",
+   "result": "1.23456789 × 10¹⁴ nL",
+   "formula": [
+    "123,456,789 mL × 1,000,000 = 1.23456789 × 10¹⁴ nL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mL",
+   "to": "nL",
+   "result": "-750,000 nL",
+   "formula": [
+    "-0.75 mL × 1,000,000 = -750,000 nL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mL",
+   "to": "nL",
+   "result": "0 nL",
+   "formula": [
+    "0 mL × 1,000,000 = 0 nL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mL",
+   "to": "µL",
+   "result": "1,000 µL",
+   "formula": [
+    "1 mL × 1,000 = 1,000 µL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mL",
+   "to": "µL",
+   "result": "500,000 µL",
+   "formula": [
+    "500 mL × 1,000 = 500,000 µL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mL",
+   "to": "µL",
+   "result": "2,500 µL",
+   "formula": [
+    "2.5 mL × 1,000 = 2,500 µL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mL",
+   "to": "µL",
+   "result": "1.234 µL",
+   "formula": [
+    "0.001234 mL × 1,000 = 1.234 µL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mL",
+   "to": "µL",
+   "result": "123,456,789,000 µL",
+   "formula": [
+    "123,456,789 mL × 1,000 = 123,456,789,000 µL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mL",
+   "to": "µL",
+   "result": "-750 µL",
+   "formula": [
+    "-0.75 mL × 1,000 = -750 µL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mL",
+   "to": "µL",
+   "result": "0 µL",
+   "formula": [
+    "0 mL × 1,000 = 0 µL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mL",
+   "to": "mL",
+   "result": "1 mL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mL",
+   "to": "mL",
+   "result": "500 mL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mL",
+   "to": "mL",
+   "result": "2.5 mL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mL",
+   "to": "mL",
+   "result": "0.001234 mL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mL",
+   "to": "mL",
+   "result": "123,456,789 mL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mL",
+   "to": "mL",
+   "result": "-0.75 mL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mL",
+   "to": "mL",
+   "result": "0 mL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mL",
+   "to": "L",
+   "result": "0.001 L",
+   "formula": [
+    "1 mL ÷ 1,000 = 0.001 L",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mL",
+   "to": "L",
+   "result": "0.5 L",
+   "formula": [
+    "500 mL ÷ 1,000 = 0.5 L",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mL",
+   "to": "L",
+   "result": "0.0025 L",
+   "formula": [
+    "2.5 mL ÷ 1,000 = 0.0025 L",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mL",
+   "to": "L",
+   "result": "0.000001234 L",
+   "formula": [
+    "0.001234 mL ÷ 1,000 = 0.000001234 L",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mL",
+   "to": "L",
+   "result": "123,456.789 L",
+   "formula": [
+    "123,456,789 mL ÷ 1,000 = 123,456.789 L",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mL",
+   "to": "L",
+   "result": "-0.00075 L",
+   "formula": [
+    "-0.75 mL ÷ 1,000 = -0.00075 L",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mL",
+   "to": "L",
+   "result": "0 L",
+   "formula": [
+    "0 mL ÷ 1,000 = 0 L",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "L",
+   "to": "nL",
+   "result": "1,000,000,000 nL",
+   "formula": [
+    "1 L × 10⁹ = 1,000,000,000 nL",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "L",
+   "to": "nL",
+   "result": "500,000,000,000 nL",
+   "formula": [
+    "500 L × 10⁹ = 500,000,000,000 nL",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "L",
+   "to": "nL",
+   "result": "2,500,000,000 nL",
+   "formula": [
+    "2.5 L × 10⁹ = 2,500,000,000 nL",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "L",
+   "to": "nL",
+   "result": "1,234,000 nL",
+   "formula": [
+    "0.001234 L × 10⁹ = 1,234,000 nL",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "L",
+   "to": "nL",
+   "problem": "More than 10¹⁵ nL. Choose a larger unit."
+  },
+  {
+   "value": "-0.75",
+   "from": "L",
+   "to": "nL",
+   "result": "-750,000,000 nL",
+   "formula": [
+    "-0.75 L × 10⁹ = -750,000,000 nL",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "L",
+   "to": "nL",
+   "result": "0 nL",
+   "formula": [
+    "0 L × 10⁹ = 0 nL",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "L",
+   "to": "µL",
+   "result": "1,000,000 µL",
+   "formula": [
+    "1 L × 1,000,000 = 1,000,000 µL",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "L",
+   "to": "µL",
+   "result": "500,000,000 µL",
+   "formula": [
+    "500 L × 1,000,000 = 500,000,000 µL",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "L",
+   "to": "µL",
+   "result": "2,500,000 µL",
+   "formula": [
+    "2.5 L × 1,000,000 = 2,500,000 µL",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "L",
+   "to": "µL",
+   "result": "1,234 µL",
+   "formula": [
+    "0.001234 L × 1,000,000 = 1,234 µL",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "L",
+   "to": "µL",
+   "result": "1.23456789 × 10¹⁴ µL",
+   "formula": [
+    "123,456,789 L × 1,000,000 = 1.23456789 × 10¹⁴ µL",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "L",
+   "to": "µL",
+   "result": "-750,000 µL",
+   "formula": [
+    "-0.75 L × 1,000,000 = -750,000 µL",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "L",
+   "to": "µL",
+   "result": "0 µL",
+   "formula": [
+    "0 L × 1,000,000 = 0 µL",
+    "1 L = 1,000,000 µL"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "L",
+   "to": "mL",
+   "result": "1,000 mL",
+   "formula": [
+    "1 L × 1,000 = 1,000 mL",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "L",
+   "to": "mL",
+   "result": "500,000 mL",
+   "formula": [
+    "500 L × 1,000 = 500,000 mL",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "L",
+   "to": "mL",
+   "result": "2,500 mL",
+   "formula": [
+    "2.5 L × 1,000 = 2,500 mL",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "L",
+   "to": "mL",
+   "result": "1.234 mL",
+   "formula": [
+    "0.001234 L × 1,000 = 1.234 mL",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "L",
+   "to": "mL",
+   "result": "123,456,789,000 mL",
+   "formula": [
+    "123,456,789 L × 1,000 = 123,456,789,000 mL",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "L",
+   "to": "mL",
+   "result": "-750 mL",
+   "formula": [
+    "-0.75 L × 1,000 = -750 mL",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "L",
+   "to": "mL",
+   "result": "0 mL",
+   "formula": [
+    "0 L × 1,000 = 0 mL",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "L",
+   "to": "L",
+   "result": "1 L",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "L",
+   "to": "L",
+   "result": "500 L",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "L",
+   "to": "L",
+   "result": "2.5 L",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "L",
+   "to": "L",
+   "result": "0.001234 L",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "L",
+   "to": "L",
+   "result": "123,456,789 L",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "L",
+   "to": "L",
+   "result": "-0.75 L",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "L",
+   "to": "L",
+   "result": "0 L",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "ng",
+   "to": "ng",
+   "result": "1 ng",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "ng",
+   "to": "ng",
+   "result": "500 ng",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "ng",
+   "to": "ng",
+   "result": "2.5 ng",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "ng",
+   "to": "ng",
+   "result": "0.001234 ng",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "ng",
+   "to": "ng",
+   "result": "123,456,789 ng",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "ng",
+   "to": "ng",
+   "result": "-0.75 ng",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "ng",
+   "to": "ng",
+   "result": "0 ng",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "ng",
+   "to": "µg",
+   "result": "0.001 µg",
+   "formula": [
+    "1 ng ÷ 1,000 = 0.001 µg",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "ng",
+   "to": "µg",
+   "result": "0.5 µg",
+   "formula": [
+    "500 ng ÷ 1,000 = 0.5 µg",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "ng",
+   "to": "µg",
+   "result": "0.0025 µg",
+   "formula": [
+    "2.5 ng ÷ 1,000 = 0.0025 µg",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "ng",
+   "to": "µg",
+   "result": "0.000001234 µg",
+   "formula": [
+    "0.001234 ng ÷ 1,000 = 0.000001234 µg",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "ng",
+   "to": "µg",
+   "result": "123,456.789 µg",
+   "formula": [
+    "123,456,789 ng ÷ 1,000 = 123,456.789 µg",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "ng",
+   "to": "µg",
+   "result": "-0.00075 µg",
+   "formula": [
+    "-0.75 ng ÷ 1,000 = -0.00075 µg",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "ng",
+   "to": "µg",
+   "result": "0 µg",
+   "formula": [
+    "0 ng ÷ 1,000 = 0 µg",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "ng",
+   "to": "mg",
+   "result": "0.000001 mg",
+   "formula": [
+    "1 ng ÷ 1,000,000 = 0.000001 mg",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "ng",
+   "to": "mg",
+   "result": "0.0005 mg",
+   "formula": [
+    "500 ng ÷ 1,000,000 = 0.0005 mg",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "ng",
+   "to": "mg",
+   "result": "0.0000025 mg",
+   "formula": [
+    "2.5 ng ÷ 1,000,000 = 0.0000025 mg",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "ng",
+   "to": "mg",
+   "result": "1.234 × 10⁻⁹ mg",
+   "formula": [
+    "0.001234 ng ÷ 1,000,000 = 1.234 × 10⁻⁹ mg",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "ng",
+   "to": "mg",
+   "result": "123.456789 mg",
+   "formula": [
+    "123,456,789 ng ÷ 1,000,000 = 123.456789 mg",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "ng",
+   "to": "mg",
+   "result": "-7.5 × 10⁻⁷ mg",
+   "formula": [
+    "-0.75 ng ÷ 1,000,000 = -7.5 × 10⁻⁷ mg",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "ng",
+   "to": "mg",
+   "result": "0 mg",
+   "formula": [
+    "0 ng ÷ 1,000,000 = 0 mg",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "ng",
+   "to": "g",
+   "result": "1 × 10⁻⁹ g",
+   "formula": [
+    "1 ng ÷ 10⁹ = 1 × 10⁻⁹ g",
+    "1 g = 10⁹ ng"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "ng",
+   "to": "g",
+   "result": "5 × 10⁻⁷ g",
+   "formula": [
+    "500 ng ÷ 10⁹ = 5 × 10⁻⁷ g",
+    "1 g = 10⁹ ng"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "ng",
+   "to": "g",
+   "result": "2.5 × 10⁻⁹ g",
+   "formula": [
+    "2.5 ng ÷ 10⁹ = 2.5 × 10⁻⁹ g",
+    "1 g = 10⁹ ng"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "ng",
+   "to": "g",
+   "result": "1.234 × 10⁻¹² g",
+   "formula": [
+    "0.001234 ng ÷ 10⁹ = 1.234 × 10⁻¹² g",
+    "1 g = 10⁹ ng"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "ng",
+   "to": "g",
+   "result": "0.123456789 g",
+   "formula": [
+    "123,456,789 ng ÷ 10⁹ = 0.123456789 g",
+    "1 g = 10⁹ ng"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "ng",
+   "to": "g",
+   "result": "-7.5 × 10⁻¹⁰ g",
+   "formula": [
+    "-0.75 ng ÷ 10⁹ = -7.5 × 10⁻¹⁰ g",
+    "1 g = 10⁹ ng"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "ng",
+   "to": "g",
+   "result": "0 g",
+   "formula": [
+    "0 ng ÷ 10⁹ = 0 g",
+    "1 g = 10⁹ ng"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "ng",
+   "to": "kg",
+   "result": "1 × 10⁻¹² kg",
+   "formula": [
+    "1 ng ÷ 10¹² = 1 × 10⁻¹² kg",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "ng",
+   "to": "kg",
+   "result": "5 × 10⁻¹⁰ kg",
+   "formula": [
+    "500 ng ÷ 10¹² = 5 × 10⁻¹⁰ kg",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "ng",
+   "to": "kg",
+   "result": "2.5 × 10⁻¹² kg",
+   "formula": [
+    "2.5 ng ÷ 10¹² = 2.5 × 10⁻¹² kg",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "ng",
+   "to": "kg",
+   "result": "1.234 × 10⁻¹⁵ kg",
+   "formula": [
+    "0.001234 ng ÷ 10¹² = 1.234 × 10⁻¹⁵ kg",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "ng",
+   "to": "kg",
+   "result": "0.000123456789 kg",
+   "formula": [
+    "123,456,789 ng ÷ 10¹² = 0.000123456789 kg",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "ng",
+   "to": "kg",
+   "result": "-7.5 × 10⁻¹³ kg",
+   "formula": [
+    "-0.75 ng ÷ 10¹² = -7.5 × 10⁻¹³ kg",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "ng",
+   "to": "kg",
+   "result": "0 kg",
+   "formula": [
+    "0 ng ÷ 10¹² = 0 kg",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µg",
+   "to": "ng",
+   "result": "1,000 ng",
+   "formula": [
+    "1 µg × 1,000 = 1,000 ng",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µg",
+   "to": "ng",
+   "result": "500,000 ng",
+   "formula": [
+    "500 µg × 1,000 = 500,000 ng",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µg",
+   "to": "ng",
+   "result": "2,500 ng",
+   "formula": [
+    "2.5 µg × 1,000 = 2,500 ng",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µg",
+   "to": "ng",
+   "result": "1.234 ng",
+   "formula": [
+    "0.001234 µg × 1,000 = 1.234 ng",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µg",
+   "to": "ng",
+   "result": "123,456,789,000 ng",
+   "formula": [
+    "123,456,789 µg × 1,000 = 123,456,789,000 ng",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µg",
+   "to": "ng",
+   "result": "-750 ng",
+   "formula": [
+    "-0.75 µg × 1,000 = -750 ng",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µg",
+   "to": "ng",
+   "result": "0 ng",
+   "formula": [
+    "0 µg × 1,000 = 0 ng",
+    "1 µg = 1,000 ng"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µg",
+   "to": "µg",
+   "result": "1 µg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µg",
+   "to": "µg",
+   "result": "500 µg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µg",
+   "to": "µg",
+   "result": "2.5 µg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µg",
+   "to": "µg",
+   "result": "0.001234 µg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µg",
+   "to": "µg",
+   "result": "123,456,789 µg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µg",
+   "to": "µg",
+   "result": "-0.75 µg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µg",
+   "to": "µg",
+   "result": "0 µg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µg",
+   "to": "mg",
+   "result": "0.001 mg",
+   "formula": [
+    "1 µg ÷ 1,000 = 0.001 mg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µg",
+   "to": "mg",
+   "result": "0.5 mg",
+   "formula": [
+    "500 µg ÷ 1,000 = 0.5 mg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µg",
+   "to": "mg",
+   "result": "0.0025 mg",
+   "formula": [
+    "2.5 µg ÷ 1,000 = 0.0025 mg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µg",
+   "to": "mg",
+   "result": "0.000001234 mg",
+   "formula": [
+    "0.001234 µg ÷ 1,000 = 0.000001234 mg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µg",
+   "to": "mg",
+   "result": "123,456.789 mg",
+   "formula": [
+    "123,456,789 µg ÷ 1,000 = 123,456.789 mg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µg",
+   "to": "mg",
+   "result": "-0.00075 mg",
+   "formula": [
+    "-0.75 µg ÷ 1,000 = -0.00075 mg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µg",
+   "to": "mg",
+   "result": "0 mg",
+   "formula": [
+    "0 µg ÷ 1,000 = 0 mg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µg",
+   "to": "g",
+   "result": "0.000001 g",
+   "formula": [
+    "1 µg ÷ 1,000,000 = 0.000001 g",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µg",
+   "to": "g",
+   "result": "0.0005 g",
+   "formula": [
+    "500 µg ÷ 1,000,000 = 0.0005 g",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µg",
+   "to": "g",
+   "result": "0.0000025 g",
+   "formula": [
+    "2.5 µg ÷ 1,000,000 = 0.0000025 g",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µg",
+   "to": "g",
+   "result": "1.234 × 10⁻⁹ g",
+   "formula": [
+    "0.001234 µg ÷ 1,000,000 = 1.234 × 10⁻⁹ g",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µg",
+   "to": "g",
+   "result": "123.456789 g",
+   "formula": [
+    "123,456,789 µg ÷ 1,000,000 = 123.456789 g",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µg",
+   "to": "g",
+   "result": "-7.5 × 10⁻⁷ g",
+   "formula": [
+    "-0.75 µg ÷ 1,000,000 = -7.5 × 10⁻⁷ g",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µg",
+   "to": "g",
+   "result": "0 g",
+   "formula": [
+    "0 µg ÷ 1,000,000 = 0 g",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µg",
+   "to": "kg",
+   "result": "1 × 10⁻⁹ kg",
+   "formula": [
+    "1 µg ÷ 10⁹ = 1 × 10⁻⁹ kg",
+    "1 kg = 10⁹ µg"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µg",
+   "to": "kg",
+   "result": "5 × 10⁻⁷ kg",
+   "formula": [
+    "500 µg ÷ 10⁹ = 5 × 10⁻⁷ kg",
+    "1 kg = 10⁹ µg"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µg",
+   "to": "kg",
+   "result": "2.5 × 10⁻⁹ kg",
+   "formula": [
+    "2.5 µg ÷ 10⁹ = 2.5 × 10⁻⁹ kg",
+    "1 kg = 10⁹ µg"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µg",
+   "to": "kg",
+   "result": "1.234 × 10⁻¹² kg",
+   "formula": [
+    "0.001234 µg ÷ 10⁹ = 1.234 × 10⁻¹² kg",
+    "1 kg = 10⁹ µg"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µg",
+   "to": "kg",
+   "result": "0.123456789 kg",
+   "formula": [
+    "123,456,789 µg ÷ 10⁹ = 0.123456789 kg",
+    "1 kg = 10⁹ µg"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µg",
+   "to": "kg",
+   "result": "-7.5 × 10⁻¹⁰ kg",
+   "formula": [
+    "-0.75 µg ÷ 10⁹ = -7.5 × 10⁻¹⁰ kg",
+    "1 kg = 10⁹ µg"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µg",
+   "to": "kg",
+   "result": "0 kg",
+   "formula": [
+    "0 µg ÷ 10⁹ = 0 kg",
+    "1 kg = 10⁹ µg"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mg",
+   "to": "ng",
+   "result": "1,000,000 ng",
+   "formula": [
+    "1 mg × 1,000,000 = 1,000,000 ng",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mg",
+   "to": "ng",
+   "result": "500,000,000 ng",
+   "formula": [
+    "500 mg × 1,000,000 = 500,000,000 ng",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mg",
+   "to": "ng",
+   "result": "2,500,000 ng",
+   "formula": [
+    "2.5 mg × 1,000,000 = 2,500,000 ng",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mg",
+   "to": "ng",
+   "result": "1,234 ng",
+   "formula": [
+    "0.001234 mg × 1,000,000 = 1,234 ng",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mg",
+   "to": "ng",
+   "result": "1.23456789 × 10¹⁴ ng",
+   "formula": [
+    "123,456,789 mg × 1,000,000 = 1.23456789 × 10¹⁴ ng",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mg",
+   "to": "ng",
+   "result": "-750,000 ng",
+   "formula": [
+    "-0.75 mg × 1,000,000 = -750,000 ng",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mg",
+   "to": "ng",
+   "result": "0 ng",
+   "formula": [
+    "0 mg × 1,000,000 = 0 ng",
+    "1 mg = 1,000,000 ng"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mg",
+   "to": "µg",
+   "result": "1,000 µg",
+   "formula": [
+    "1 mg × 1,000 = 1,000 µg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mg",
+   "to": "µg",
+   "result": "500,000 µg",
+   "formula": [
+    "500 mg × 1,000 = 500,000 µg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mg",
+   "to": "µg",
+   "result": "2,500 µg",
+   "formula": [
+    "2.5 mg × 1,000 = 2,500 µg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mg",
+   "to": "µg",
+   "result": "1.234 µg",
+   "formula": [
+    "0.001234 mg × 1,000 = 1.234 µg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mg",
+   "to": "µg",
+   "result": "123,456,789,000 µg",
+   "formula": [
+    "123,456,789 mg × 1,000 = 123,456,789,000 µg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mg",
+   "to": "µg",
+   "result": "-750 µg",
+   "formula": [
+    "-0.75 mg × 1,000 = -750 µg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mg",
+   "to": "µg",
+   "result": "0 µg",
+   "formula": [
+    "0 mg × 1,000 = 0 µg",
+    "1 mg = 1,000 µg"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mg",
+   "to": "mg",
+   "result": "1 mg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mg",
+   "to": "mg",
+   "result": "500 mg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mg",
+   "to": "mg",
+   "result": "2.5 mg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mg",
+   "to": "mg",
+   "result": "0.001234 mg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mg",
+   "to": "mg",
+   "result": "123,456,789 mg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mg",
+   "to": "mg",
+   "result": "-0.75 mg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mg",
+   "to": "mg",
+   "result": "0 mg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mg",
+   "to": "g",
+   "result": "0.001 g",
+   "formula": [
+    "1 mg ÷ 1,000 = 0.001 g",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mg",
+   "to": "g",
+   "result": "0.5 g",
+   "formula": [
+    "500 mg ÷ 1,000 = 0.5 g",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mg",
+   "to": "g",
+   "result": "0.0025 g",
+   "formula": [
+    "2.5 mg ÷ 1,000 = 0.0025 g",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mg",
+   "to": "g",
+   "result": "0.000001234 g",
+   "formula": [
+    "0.001234 mg ÷ 1,000 = 0.000001234 g",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mg",
+   "to": "g",
+   "result": "123,456.789 g",
+   "formula": [
+    "123,456,789 mg ÷ 1,000 = 123,456.789 g",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mg",
+   "to": "g",
+   "result": "-0.00075 g",
+   "formula": [
+    "-0.75 mg ÷ 1,000 = -0.00075 g",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mg",
+   "to": "g",
+   "result": "0 g",
+   "formula": [
+    "0 mg ÷ 1,000 = 0 g",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mg",
+   "to": "kg",
+   "result": "0.000001 kg",
+   "formula": [
+    "1 mg ÷ 1,000,000 = 0.000001 kg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mg",
+   "to": "kg",
+   "result": "0.0005 kg",
+   "formula": [
+    "500 mg ÷ 1,000,000 = 0.0005 kg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mg",
+   "to": "kg",
+   "result": "0.0000025 kg",
+   "formula": [
+    "2.5 mg ÷ 1,000,000 = 0.0000025 kg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mg",
+   "to": "kg",
+   "result": "1.234 × 10⁻⁹ kg",
+   "formula": [
+    "0.001234 mg ÷ 1,000,000 = 1.234 × 10⁻⁹ kg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mg",
+   "to": "kg",
+   "result": "123.456789 kg",
+   "formula": [
+    "123,456,789 mg ÷ 1,000,000 = 123.456789 kg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mg",
+   "to": "kg",
+   "result": "-7.5 × 10⁻⁷ kg",
+   "formula": [
+    "-0.75 mg ÷ 1,000,000 = -7.5 × 10⁻⁷ kg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mg",
+   "to": "kg",
+   "result": "0 kg",
+   "formula": [
+    "0 mg ÷ 1,000,000 = 0 kg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "g",
+   "to": "ng",
+   "result": "1,000,000,000 ng",
+   "formula": [
+    "1 g × 10⁹ = 1,000,000,000 ng",
+    "1 g = 10⁹ ng"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "g",
+   "to": "ng",
+   "result": "500,000,000,000 ng",
+   "formula": [
+    "500 g × 10⁹ = 500,000,000,000 ng",
+    "1 g = 10⁹ ng"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "g",
+   "to": "ng",
+   "result": "2,500,000,000 ng",
+   "formula": [
+    "2.5 g × 10⁹ = 2,500,000,000 ng",
+    "1 g = 10⁹ ng"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "g",
+   "to": "ng",
+   "result": "1,234,000 ng",
+   "formula": [
+    "0.001234 g × 10⁹ = 1,234,000 ng",
+    "1 g = 10⁹ ng"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "g",
+   "to": "ng",
+   "problem": "More than 10¹⁵ ng. Choose a larger unit."
+  },
+  {
+   "value": "-0.75",
+   "from": "g",
+   "to": "ng",
+   "result": "-750,000,000 ng",
+   "formula": [
+    "-0.75 g × 10⁹ = -750,000,000 ng",
+    "1 g = 10⁹ ng"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "g",
+   "to": "ng",
+   "result": "0 ng",
+   "formula": [
+    "0 g × 10⁹ = 0 ng",
+    "1 g = 10⁹ ng"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "g",
+   "to": "µg",
+   "result": "1,000,000 µg",
+   "formula": [
+    "1 g × 1,000,000 = 1,000,000 µg",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "g",
+   "to": "µg",
+   "result": "500,000,000 µg",
+   "formula": [
+    "500 g × 1,000,000 = 500,000,000 µg",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "g",
+   "to": "µg",
+   "result": "2,500,000 µg",
+   "formula": [
+    "2.5 g × 1,000,000 = 2,500,000 µg",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "g",
+   "to": "µg",
+   "result": "1,234 µg",
+   "formula": [
+    "0.001234 g × 1,000,000 = 1,234 µg",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "g",
+   "to": "µg",
+   "result": "1.23456789 × 10¹⁴ µg",
+   "formula": [
+    "123,456,789 g × 1,000,000 = 1.23456789 × 10¹⁴ µg",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "g",
+   "to": "µg",
+   "result": "-750,000 µg",
+   "formula": [
+    "-0.75 g × 1,000,000 = -750,000 µg",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "g",
+   "to": "µg",
+   "result": "0 µg",
+   "formula": [
+    "0 g × 1,000,000 = 0 µg",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "g",
+   "to": "mg",
+   "result": "1,000 mg",
+   "formula": [
+    "1 g × 1,000 = 1,000 mg",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "g",
+   "to": "mg",
+   "result": "500,000 mg",
+   "formula": [
+    "500 g × 1,000 = 500,000 mg",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "g",
+   "to": "mg",
+   "result": "2,500 mg",
+   "formula": [
+    "2.5 g × 1,000 = 2,500 mg",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "g",
+   "to": "mg",
+   "result": "1.234 mg",
+   "formula": [
+    "0.001234 g × 1,000 = 1.234 mg",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "g",
+   "to": "mg",
+   "result": "123,456,789,000 mg",
+   "formula": [
+    "123,456,789 g × 1,000 = 123,456,789,000 mg",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "g",
+   "to": "mg",
+   "result": "-750 mg",
+   "formula": [
+    "-0.75 g × 1,000 = -750 mg",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "g",
+   "to": "mg",
+   "result": "0 mg",
+   "formula": [
+    "0 g × 1,000 = 0 mg",
+    "1 g = 1,000 mg"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "g",
+   "to": "g",
+   "result": "1 g",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "g",
+   "to": "g",
+   "result": "500 g",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "g",
+   "to": "g",
+   "result": "2.5 g",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "g",
+   "to": "g",
+   "result": "0.001234 g",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "g",
+   "to": "g",
+   "result": "123,456,789 g",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "g",
+   "to": "g",
+   "result": "-0.75 g",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "g",
+   "to": "g",
+   "result": "0 g",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "g",
+   "to": "kg",
+   "result": "0.001 kg",
+   "formula": [
+    "1 g ÷ 1,000 = 0.001 kg",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "g",
+   "to": "kg",
+   "result": "0.5 kg",
+   "formula": [
+    "500 g ÷ 1,000 = 0.5 kg",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "g",
+   "to": "kg",
+   "result": "0.0025 kg",
+   "formula": [
+    "2.5 g ÷ 1,000 = 0.0025 kg",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "g",
+   "to": "kg",
+   "result": "0.000001234 kg",
+   "formula": [
+    "0.001234 g ÷ 1,000 = 0.000001234 kg",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "g",
+   "to": "kg",
+   "result": "123,456.789 kg",
+   "formula": [
+    "123,456,789 g ÷ 1,000 = 123,456.789 kg",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "g",
+   "to": "kg",
+   "result": "-0.00075 kg",
+   "formula": [
+    "-0.75 g ÷ 1,000 = -0.00075 kg",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "g",
+   "to": "kg",
+   "result": "0 kg",
+   "formula": [
+    "0 g ÷ 1,000 = 0 kg",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "kg",
+   "to": "ng",
+   "result": "1 × 10¹² ng",
+   "formula": [
+    "1 kg × 10¹² = 1 × 10¹² ng",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "kg",
+   "to": "ng",
+   "result": "5 × 10¹⁴ ng",
+   "formula": [
+    "500 kg × 10¹² = 5 × 10¹⁴ ng",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "kg",
+   "to": "ng",
+   "result": "2.5 × 10¹² ng",
+   "formula": [
+    "2.5 kg × 10¹² = 2.5 × 10¹² ng",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "kg",
+   "to": "ng",
+   "result": "1,234,000,000 ng",
+   "formula": [
+    "0.001234 kg × 10¹² = 1,234,000,000 ng",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "kg",
+   "to": "ng",
+   "problem": "More than 10¹⁵ ng. Choose a larger unit."
+  },
+  {
+   "value": "-0.75",
+   "from": "kg",
+   "to": "ng",
+   "result": "-750,000,000,000 ng",
+   "formula": [
+    "-0.75 kg × 10¹² = -750,000,000,000 ng",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "kg",
+   "to": "ng",
+   "result": "0 ng",
+   "formula": [
+    "0 kg × 10¹² = 0 ng",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "kg",
+   "to": "µg",
+   "result": "1,000,000,000 µg",
+   "formula": [
+    "1 kg × 10⁹ = 1,000,000,000 µg",
+    "1 kg = 10⁹ µg"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "kg",
+   "to": "µg",
+   "result": "500,000,000,000 µg",
+   "formula": [
+    "500 kg × 10⁹ = 500,000,000,000 µg",
+    "1 kg = 10⁹ µg"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "kg",
+   "to": "µg",
+   "result": "2,500,000,000 µg",
+   "formula": [
+    "2.5 kg × 10⁹ = 2,500,000,000 µg",
+    "1 kg = 10⁹ µg"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "kg",
+   "to": "µg",
+   "result": "1,234,000 µg",
+   "formula": [
+    "0.001234 kg × 10⁹ = 1,234,000 µg",
+    "1 kg = 10⁹ µg"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "kg",
+   "to": "µg",
+   "problem": "More than 10¹⁵ µg. Choose a larger unit."
+  },
+  {
+   "value": "-0.75",
+   "from": "kg",
+   "to": "µg",
+   "result": "-750,000,000 µg",
+   "formula": [
+    "-0.75 kg × 10⁹ = -750,000,000 µg",
+    "1 kg = 10⁹ µg"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "kg",
+   "to": "µg",
+   "result": "0 µg",
+   "formula": [
+    "0 kg × 10⁹ = 0 µg",
+    "1 kg = 10⁹ µg"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "kg",
+   "to": "mg",
+   "result": "1,000,000 mg",
+   "formula": [
+    "1 kg × 1,000,000 = 1,000,000 mg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "kg",
+   "to": "mg",
+   "result": "500,000,000 mg",
+   "formula": [
+    "500 kg × 1,000,000 = 500,000,000 mg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "kg",
+   "to": "mg",
+   "result": "2,500,000 mg",
+   "formula": [
+    "2.5 kg × 1,000,000 = 2,500,000 mg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "kg",
+   "to": "mg",
+   "result": "1,234 mg",
+   "formula": [
+    "0.001234 kg × 1,000,000 = 1,234 mg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "kg",
+   "to": "mg",
+   "result": "1.23456789 × 10¹⁴ mg",
+   "formula": [
+    "123,456,789 kg × 1,000,000 = 1.23456789 × 10¹⁴ mg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "kg",
+   "to": "mg",
+   "result": "-750,000 mg",
+   "formula": [
+    "-0.75 kg × 1,000,000 = -750,000 mg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "kg",
+   "to": "mg",
+   "result": "0 mg",
+   "formula": [
+    "0 kg × 1,000,000 = 0 mg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "kg",
+   "to": "g",
+   "result": "1,000 g",
+   "formula": [
+    "1 kg × 1,000 = 1,000 g",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "kg",
+   "to": "g",
+   "result": "500,000 g",
+   "formula": [
+    "500 kg × 1,000 = 500,000 g",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "kg",
+   "to": "g",
+   "result": "2,500 g",
+   "formula": [
+    "2.5 kg × 1,000 = 2,500 g",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "kg",
+   "to": "g",
+   "result": "1.234 g",
+   "formula": [
+    "0.001234 kg × 1,000 = 1.234 g",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "kg",
+   "to": "g",
+   "result": "123,456,789,000 g",
+   "formula": [
+    "123,456,789 kg × 1,000 = 123,456,789,000 g",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "kg",
+   "to": "g",
+   "result": "-750 g",
+   "formula": [
+    "-0.75 kg × 1,000 = -750 g",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "kg",
+   "to": "g",
+   "result": "0 g",
+   "formula": [
+    "0 kg × 1,000 = 0 g",
+    "1 kg = 1,000 g"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "kg",
+   "to": "kg",
+   "result": "1 kg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "kg",
+   "to": "kg",
+   "result": "500 kg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "kg",
+   "to": "kg",
+   "result": "2.5 kg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "kg",
+   "to": "kg",
+   "result": "0.001234 kg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "kg",
+   "to": "kg",
+   "result": "123,456,789 kg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "kg",
+   "to": "kg",
+   "result": "-0.75 kg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "kg",
+   "to": "kg",
+   "result": "0 kg",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "nmol",
+   "to": "nmol",
+   "result": "1 nmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "nmol",
+   "to": "nmol",
+   "result": "500 nmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "nmol",
+   "to": "nmol",
+   "result": "2.5 nmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "nmol",
+   "to": "nmol",
+   "result": "0.001234 nmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "nmol",
+   "to": "nmol",
+   "result": "123,456,789 nmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "nmol",
+   "to": "nmol",
+   "result": "-0.75 nmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "nmol",
+   "to": "nmol",
+   "result": "0 nmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "nmol",
+   "to": "µmol",
+   "result": "0.001 µmol",
+   "formula": [
+    "1 nmol ÷ 1,000 = 0.001 µmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "nmol",
+   "to": "µmol",
+   "result": "0.5 µmol",
+   "formula": [
+    "500 nmol ÷ 1,000 = 0.5 µmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "nmol",
+   "to": "µmol",
+   "result": "0.0025 µmol",
+   "formula": [
+    "2.5 nmol ÷ 1,000 = 0.0025 µmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "nmol",
+   "to": "µmol",
+   "result": "0.000001234 µmol",
+   "formula": [
+    "0.001234 nmol ÷ 1,000 = 0.000001234 µmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "nmol",
+   "to": "µmol",
+   "result": "123,456.789 µmol",
+   "formula": [
+    "123,456,789 nmol ÷ 1,000 = 123,456.789 µmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "nmol",
+   "to": "µmol",
+   "result": "-0.00075 µmol",
+   "formula": [
+    "-0.75 nmol ÷ 1,000 = -0.00075 µmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "nmol",
+   "to": "µmol",
+   "result": "0 µmol",
+   "formula": [
+    "0 nmol ÷ 1,000 = 0 µmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "nmol",
+   "to": "mmol",
+   "result": "0.000001 mmol",
+   "formula": [
+    "1 nmol ÷ 1,000,000 = 0.000001 mmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "nmol",
+   "to": "mmol",
+   "result": "0.0005 mmol",
+   "formula": [
+    "500 nmol ÷ 1,000,000 = 0.0005 mmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "nmol",
+   "to": "mmol",
+   "result": "0.0000025 mmol",
+   "formula": [
+    "2.5 nmol ÷ 1,000,000 = 0.0000025 mmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "nmol",
+   "to": "mmol",
+   "result": "1.234 × 10⁻⁹ mmol",
+   "formula": [
+    "0.001234 nmol ÷ 1,000,000 = 1.234 × 10⁻⁹ mmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "nmol",
+   "to": "mmol",
+   "result": "123.456789 mmol",
+   "formula": [
+    "123,456,789 nmol ÷ 1,000,000 = 123.456789 mmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "nmol",
+   "to": "mmol",
+   "result": "-7.5 × 10⁻⁷ mmol",
+   "formula": [
+    "-0.75 nmol ÷ 1,000,000 = -7.5 × 10⁻⁷ mmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "nmol",
+   "to": "mmol",
+   "result": "0 mmol",
+   "formula": [
+    "0 nmol ÷ 1,000,000 = 0 mmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "nmol",
+   "to": "mol",
+   "result": "1 × 10⁻⁹ mol",
+   "formula": [
+    "1 nmol ÷ 10⁹ = 1 × 10⁻⁹ mol",
+    "1 mol = 10⁹ nmol"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "nmol",
+   "to": "mol",
+   "result": "5 × 10⁻⁷ mol",
+   "formula": [
+    "500 nmol ÷ 10⁹ = 5 × 10⁻⁷ mol",
+    "1 mol = 10⁹ nmol"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "nmol",
+   "to": "mol",
+   "result": "2.5 × 10⁻⁹ mol",
+   "formula": [
+    "2.5 nmol ÷ 10⁹ = 2.5 × 10⁻⁹ mol",
+    "1 mol = 10⁹ nmol"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "nmol",
+   "to": "mol",
+   "result": "1.234 × 10⁻¹² mol",
+   "formula": [
+    "0.001234 nmol ÷ 10⁹ = 1.234 × 10⁻¹² mol",
+    "1 mol = 10⁹ nmol"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "nmol",
+   "to": "mol",
+   "result": "0.123456789 mol",
+   "formula": [
+    "123,456,789 nmol ÷ 10⁹ = 0.123456789 mol",
+    "1 mol = 10⁹ nmol"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "nmol",
+   "to": "mol",
+   "result": "-7.5 × 10⁻¹⁰ mol",
+   "formula": [
+    "-0.75 nmol ÷ 10⁹ = -7.5 × 10⁻¹⁰ mol",
+    "1 mol = 10⁹ nmol"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "nmol",
+   "to": "mol",
+   "result": "0 mol",
+   "formula": [
+    "0 nmol ÷ 10⁹ = 0 mol",
+    "1 mol = 10⁹ nmol"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µmol",
+   "to": "nmol",
+   "result": "1,000 nmol",
+   "formula": [
+    "1 µmol × 1,000 = 1,000 nmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µmol",
+   "to": "nmol",
+   "result": "500,000 nmol",
+   "formula": [
+    "500 µmol × 1,000 = 500,000 nmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µmol",
+   "to": "nmol",
+   "result": "2,500 nmol",
+   "formula": [
+    "2.5 µmol × 1,000 = 2,500 nmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µmol",
+   "to": "nmol",
+   "result": "1.234 nmol",
+   "formula": [
+    "0.001234 µmol × 1,000 = 1.234 nmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µmol",
+   "to": "nmol",
+   "result": "123,456,789,000 nmol",
+   "formula": [
+    "123,456,789 µmol × 1,000 = 123,456,789,000 nmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µmol",
+   "to": "nmol",
+   "result": "-750 nmol",
+   "formula": [
+    "-0.75 µmol × 1,000 = -750 nmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µmol",
+   "to": "nmol",
+   "result": "0 nmol",
+   "formula": [
+    "0 µmol × 1,000 = 0 nmol",
+    "1 µmol = 1,000 nmol"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µmol",
+   "to": "µmol",
+   "result": "1 µmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µmol",
+   "to": "µmol",
+   "result": "500 µmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µmol",
+   "to": "µmol",
+   "result": "2.5 µmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µmol",
+   "to": "µmol",
+   "result": "0.001234 µmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µmol",
+   "to": "µmol",
+   "result": "123,456,789 µmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µmol",
+   "to": "µmol",
+   "result": "-0.75 µmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µmol",
+   "to": "µmol",
+   "result": "0 µmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µmol",
+   "to": "mmol",
+   "result": "0.001 mmol",
+   "formula": [
+    "1 µmol ÷ 1,000 = 0.001 mmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µmol",
+   "to": "mmol",
+   "result": "0.5 mmol",
+   "formula": [
+    "500 µmol ÷ 1,000 = 0.5 mmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µmol",
+   "to": "mmol",
+   "result": "0.0025 mmol",
+   "formula": [
+    "2.5 µmol ÷ 1,000 = 0.0025 mmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µmol",
+   "to": "mmol",
+   "result": "0.000001234 mmol",
+   "formula": [
+    "0.001234 µmol ÷ 1,000 = 0.000001234 mmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µmol",
+   "to": "mmol",
+   "result": "123,456.789 mmol",
+   "formula": [
+    "123,456,789 µmol ÷ 1,000 = 123,456.789 mmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µmol",
+   "to": "mmol",
+   "result": "-0.00075 mmol",
+   "formula": [
+    "-0.75 µmol ÷ 1,000 = -0.00075 mmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µmol",
+   "to": "mmol",
+   "result": "0 mmol",
+   "formula": [
+    "0 µmol ÷ 1,000 = 0 mmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µmol",
+   "to": "mol",
+   "result": "0.000001 mol",
+   "formula": [
+    "1 µmol ÷ 1,000,000 = 0.000001 mol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µmol",
+   "to": "mol",
+   "result": "0.0005 mol",
+   "formula": [
+    "500 µmol ÷ 1,000,000 = 0.0005 mol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µmol",
+   "to": "mol",
+   "result": "0.0000025 mol",
+   "formula": [
+    "2.5 µmol ÷ 1,000,000 = 0.0000025 mol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µmol",
+   "to": "mol",
+   "result": "1.234 × 10⁻⁹ mol",
+   "formula": [
+    "0.001234 µmol ÷ 1,000,000 = 1.234 × 10⁻⁹ mol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µmol",
+   "to": "mol",
+   "result": "123.456789 mol",
+   "formula": [
+    "123,456,789 µmol ÷ 1,000,000 = 123.456789 mol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µmol",
+   "to": "mol",
+   "result": "-7.5 × 10⁻⁷ mol",
+   "formula": [
+    "-0.75 µmol ÷ 1,000,000 = -7.5 × 10⁻⁷ mol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µmol",
+   "to": "mol",
+   "result": "0 mol",
+   "formula": [
+    "0 µmol ÷ 1,000,000 = 0 mol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mmol",
+   "to": "nmol",
+   "result": "1,000,000 nmol",
+   "formula": [
+    "1 mmol × 1,000,000 = 1,000,000 nmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mmol",
+   "to": "nmol",
+   "result": "500,000,000 nmol",
+   "formula": [
+    "500 mmol × 1,000,000 = 500,000,000 nmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mmol",
+   "to": "nmol",
+   "result": "2,500,000 nmol",
+   "formula": [
+    "2.5 mmol × 1,000,000 = 2,500,000 nmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mmol",
+   "to": "nmol",
+   "result": "1,234 nmol",
+   "formula": [
+    "0.001234 mmol × 1,000,000 = 1,234 nmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mmol",
+   "to": "nmol",
+   "result": "1.23456789 × 10¹⁴ nmol",
+   "formula": [
+    "123,456,789 mmol × 1,000,000 = 1.23456789 × 10¹⁴ nmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mmol",
+   "to": "nmol",
+   "result": "-750,000 nmol",
+   "formula": [
+    "-0.75 mmol × 1,000,000 = -750,000 nmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mmol",
+   "to": "nmol",
+   "result": "0 nmol",
+   "formula": [
+    "0 mmol × 1,000,000 = 0 nmol",
+    "1 mmol = 1,000,000 nmol"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mmol",
+   "to": "µmol",
+   "result": "1,000 µmol",
+   "formula": [
+    "1 mmol × 1,000 = 1,000 µmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mmol",
+   "to": "µmol",
+   "result": "500,000 µmol",
+   "formula": [
+    "500 mmol × 1,000 = 500,000 µmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mmol",
+   "to": "µmol",
+   "result": "2,500 µmol",
+   "formula": [
+    "2.5 mmol × 1,000 = 2,500 µmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mmol",
+   "to": "µmol",
+   "result": "1.234 µmol",
+   "formula": [
+    "0.001234 mmol × 1,000 = 1.234 µmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mmol",
+   "to": "µmol",
+   "result": "123,456,789,000 µmol",
+   "formula": [
+    "123,456,789 mmol × 1,000 = 123,456,789,000 µmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mmol",
+   "to": "µmol",
+   "result": "-750 µmol",
+   "formula": [
+    "-0.75 mmol × 1,000 = -750 µmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mmol",
+   "to": "µmol",
+   "result": "0 µmol",
+   "formula": [
+    "0 mmol × 1,000 = 0 µmol",
+    "1 mmol = 1,000 µmol"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mmol",
+   "to": "mmol",
+   "result": "1 mmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mmol",
+   "to": "mmol",
+   "result": "500 mmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mmol",
+   "to": "mmol",
+   "result": "2.5 mmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mmol",
+   "to": "mmol",
+   "result": "0.001234 mmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mmol",
+   "to": "mmol",
+   "result": "123,456,789 mmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mmol",
+   "to": "mmol",
+   "result": "-0.75 mmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mmol",
+   "to": "mmol",
+   "result": "0 mmol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mmol",
+   "to": "mol",
+   "result": "0.001 mol",
+   "formula": [
+    "1 mmol ÷ 1,000 = 0.001 mol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mmol",
+   "to": "mol",
+   "result": "0.5 mol",
+   "formula": [
+    "500 mmol ÷ 1,000 = 0.5 mol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mmol",
+   "to": "mol",
+   "result": "0.0025 mol",
+   "formula": [
+    "2.5 mmol ÷ 1,000 = 0.0025 mol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mmol",
+   "to": "mol",
+   "result": "0.000001234 mol",
+   "formula": [
+    "0.001234 mmol ÷ 1,000 = 0.000001234 mol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mmol",
+   "to": "mol",
+   "result": "123,456.789 mol",
+   "formula": [
+    "123,456,789 mmol ÷ 1,000 = 123,456.789 mol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mmol",
+   "to": "mol",
+   "result": "-0.00075 mol",
+   "formula": [
+    "-0.75 mmol ÷ 1,000 = -0.00075 mol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mmol",
+   "to": "mol",
+   "result": "0 mol",
+   "formula": [
+    "0 mmol ÷ 1,000 = 0 mol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mol",
+   "to": "nmol",
+   "result": "1,000,000,000 nmol",
+   "formula": [
+    "1 mol × 10⁹ = 1,000,000,000 nmol",
+    "1 mol = 10⁹ nmol"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mol",
+   "to": "nmol",
+   "result": "500,000,000,000 nmol",
+   "formula": [
+    "500 mol × 10⁹ = 500,000,000,000 nmol",
+    "1 mol = 10⁹ nmol"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mol",
+   "to": "nmol",
+   "result": "2,500,000,000 nmol",
+   "formula": [
+    "2.5 mol × 10⁹ = 2,500,000,000 nmol",
+    "1 mol = 10⁹ nmol"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mol",
+   "to": "nmol",
+   "result": "1,234,000 nmol",
+   "formula": [
+    "0.001234 mol × 10⁹ = 1,234,000 nmol",
+    "1 mol = 10⁹ nmol"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mol",
+   "to": "nmol",
+   "problem": "More than 10¹⁵ nmol. Choose a larger unit."
+  },
+  {
+   "value": "-0.75",
+   "from": "mol",
+   "to": "nmol",
+   "result": "-750,000,000 nmol",
+   "formula": [
+    "-0.75 mol × 10⁹ = -750,000,000 nmol",
+    "1 mol = 10⁹ nmol"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mol",
+   "to": "nmol",
+   "result": "0 nmol",
+   "formula": [
+    "0 mol × 10⁹ = 0 nmol",
+    "1 mol = 10⁹ nmol"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mol",
+   "to": "µmol",
+   "result": "1,000,000 µmol",
+   "formula": [
+    "1 mol × 1,000,000 = 1,000,000 µmol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mol",
+   "to": "µmol",
+   "result": "500,000,000 µmol",
+   "formula": [
+    "500 mol × 1,000,000 = 500,000,000 µmol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mol",
+   "to": "µmol",
+   "result": "2,500,000 µmol",
+   "formula": [
+    "2.5 mol × 1,000,000 = 2,500,000 µmol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mol",
+   "to": "µmol",
+   "result": "1,234 µmol",
+   "formula": [
+    "0.001234 mol × 1,000,000 = 1,234 µmol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mol",
+   "to": "µmol",
+   "result": "1.23456789 × 10¹⁴ µmol",
+   "formula": [
+    "123,456,789 mol × 1,000,000 = 1.23456789 × 10¹⁴ µmol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mol",
+   "to": "µmol",
+   "result": "-750,000 µmol",
+   "formula": [
+    "-0.75 mol × 1,000,000 = -750,000 µmol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mol",
+   "to": "µmol",
+   "result": "0 µmol",
+   "formula": [
+    "0 mol × 1,000,000 = 0 µmol",
+    "1 mol = 1,000,000 µmol"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mol",
+   "to": "mmol",
+   "result": "1,000 mmol",
+   "formula": [
+    "1 mol × 1,000 = 1,000 mmol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mol",
+   "to": "mmol",
+   "result": "500,000 mmol",
+   "formula": [
+    "500 mol × 1,000 = 500,000 mmol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mol",
+   "to": "mmol",
+   "result": "2,500 mmol",
+   "formula": [
+    "2.5 mol × 1,000 = 2,500 mmol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mol",
+   "to": "mmol",
+   "result": "1.234 mmol",
+   "formula": [
+    "0.001234 mol × 1,000 = 1.234 mmol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mol",
+   "to": "mmol",
+   "result": "123,456,789,000 mmol",
+   "formula": [
+    "123,456,789 mol × 1,000 = 123,456,789,000 mmol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mol",
+   "to": "mmol",
+   "result": "-750 mmol",
+   "formula": [
+    "-0.75 mol × 1,000 = -750 mmol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mol",
+   "to": "mmol",
+   "result": "0 mmol",
+   "formula": [
+    "0 mol × 1,000 = 0 mmol",
+    "1 mol = 1,000 mmol"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mol",
+   "to": "mol",
+   "result": "1 mol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mol",
+   "to": "mol",
+   "result": "500 mol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mol",
+   "to": "mol",
+   "result": "2.5 mol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mol",
+   "to": "mol",
+   "result": "0.001234 mol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mol",
+   "to": "mol",
+   "result": "123,456,789 mol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mol",
+   "to": "mol",
+   "result": "-0.75 mol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mol",
+   "to": "mol",
+   "result": "0 mol",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "nM",
+   "to": "nM",
+   "result": "1 nM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "nM",
+   "to": "nM",
+   "result": "500 nM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "nM",
+   "to": "nM",
+   "result": "2.5 nM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "nM",
+   "to": "nM",
+   "result": "0.001234 nM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "nM",
+   "to": "nM",
+   "result": "123,456,789 nM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "nM",
+   "to": "nM",
+   "result": "-0.75 nM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "nM",
+   "to": "nM",
+   "result": "0 nM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "nM",
+   "to": "µM",
+   "result": "0.001 µM",
+   "formula": [
+    "1 nM ÷ 1,000 = 0.001 µM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "nM",
+   "to": "µM",
+   "result": "0.5 µM",
+   "formula": [
+    "500 nM ÷ 1,000 = 0.5 µM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "nM",
+   "to": "µM",
+   "result": "0.0025 µM",
+   "formula": [
+    "2.5 nM ÷ 1,000 = 0.0025 µM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "nM",
+   "to": "µM",
+   "result": "0.000001234 µM",
+   "formula": [
+    "0.001234 nM ÷ 1,000 = 0.000001234 µM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "nM",
+   "to": "µM",
+   "result": "123,456.789 µM",
+   "formula": [
+    "123,456,789 nM ÷ 1,000 = 123,456.789 µM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "nM",
+   "to": "µM",
+   "result": "-0.00075 µM",
+   "formula": [
+    "-0.75 nM ÷ 1,000 = -0.00075 µM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "nM",
+   "to": "µM",
+   "result": "0 µM",
+   "formula": [
+    "0 nM ÷ 1,000 = 0 µM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "nM",
+   "to": "mM",
+   "result": "0.000001 mM",
+   "formula": [
+    "1 nM ÷ 1,000,000 = 0.000001 mM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "nM",
+   "to": "mM",
+   "result": "0.0005 mM",
+   "formula": [
+    "500 nM ÷ 1,000,000 = 0.0005 mM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "nM",
+   "to": "mM",
+   "result": "0.0000025 mM",
+   "formula": [
+    "2.5 nM ÷ 1,000,000 = 0.0000025 mM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "nM",
+   "to": "mM",
+   "result": "1.234 × 10⁻⁹ mM",
+   "formula": [
+    "0.001234 nM ÷ 1,000,000 = 1.234 × 10⁻⁹ mM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "nM",
+   "to": "mM",
+   "result": "123.456789 mM",
+   "formula": [
+    "123,456,789 nM ÷ 1,000,000 = 123.456789 mM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "nM",
+   "to": "mM",
+   "result": "-7.5 × 10⁻⁷ mM",
+   "formula": [
+    "-0.75 nM ÷ 1,000,000 = -7.5 × 10⁻⁷ mM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "nM",
+   "to": "mM",
+   "result": "0 mM",
+   "formula": [
+    "0 nM ÷ 1,000,000 = 0 mM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "nM",
+   "to": "M",
+   "result": "1 × 10⁻⁹ M",
+   "formula": [
+    "1 nM ÷ 10⁹ = 1 × 10⁻⁹ M",
+    "1 M = 10⁹ nM"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "nM",
+   "to": "M",
+   "result": "5 × 10⁻⁷ M",
+   "formula": [
+    "500 nM ÷ 10⁹ = 5 × 10⁻⁷ M",
+    "1 M = 10⁹ nM"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "nM",
+   "to": "M",
+   "result": "2.5 × 10⁻⁹ M",
+   "formula": [
+    "2.5 nM ÷ 10⁹ = 2.5 × 10⁻⁹ M",
+    "1 M = 10⁹ nM"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "nM",
+   "to": "M",
+   "result": "1.234 × 10⁻¹² M",
+   "formula": [
+    "0.001234 nM ÷ 10⁹ = 1.234 × 10⁻¹² M",
+    "1 M = 10⁹ nM"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "nM",
+   "to": "M",
+   "result": "0.123456789 M",
+   "formula": [
+    "123,456,789 nM ÷ 10⁹ = 0.123456789 M",
+    "1 M = 10⁹ nM"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "nM",
+   "to": "M",
+   "result": "-7.5 × 10⁻¹⁰ M",
+   "formula": [
+    "-0.75 nM ÷ 10⁹ = -7.5 × 10⁻¹⁰ M",
+    "1 M = 10⁹ nM"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "nM",
+   "to": "M",
+   "result": "0 M",
+   "formula": [
+    "0 nM ÷ 10⁹ = 0 M",
+    "1 M = 10⁹ nM"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µM",
+   "to": "nM",
+   "result": "1,000 nM",
+   "formula": [
+    "1 µM × 1,000 = 1,000 nM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µM",
+   "to": "nM",
+   "result": "500,000 nM",
+   "formula": [
+    "500 µM × 1,000 = 500,000 nM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µM",
+   "to": "nM",
+   "result": "2,500 nM",
+   "formula": [
+    "2.5 µM × 1,000 = 2,500 nM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µM",
+   "to": "nM",
+   "result": "1.234 nM",
+   "formula": [
+    "0.001234 µM × 1,000 = 1.234 nM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µM",
+   "to": "nM",
+   "result": "123,456,789,000 nM",
+   "formula": [
+    "123,456,789 µM × 1,000 = 123,456,789,000 nM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µM",
+   "to": "nM",
+   "result": "-750 nM",
+   "formula": [
+    "-0.75 µM × 1,000 = -750 nM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µM",
+   "to": "nM",
+   "result": "0 nM",
+   "formula": [
+    "0 µM × 1,000 = 0 nM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µM",
+   "to": "µM",
+   "result": "1 µM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µM",
+   "to": "µM",
+   "result": "500 µM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µM",
+   "to": "µM",
+   "result": "2.5 µM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µM",
+   "to": "µM",
+   "result": "0.001234 µM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µM",
+   "to": "µM",
+   "result": "123,456,789 µM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µM",
+   "to": "µM",
+   "result": "-0.75 µM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µM",
+   "to": "µM",
+   "result": "0 µM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µM",
+   "to": "mM",
+   "result": "0.001 mM",
+   "formula": [
+    "1 µM ÷ 1,000 = 0.001 mM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µM",
+   "to": "mM",
+   "result": "0.5 mM",
+   "formula": [
+    "500 µM ÷ 1,000 = 0.5 mM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µM",
+   "to": "mM",
+   "result": "0.0025 mM",
+   "formula": [
+    "2.5 µM ÷ 1,000 = 0.0025 mM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µM",
+   "to": "mM",
+   "result": "0.000001234 mM",
+   "formula": [
+    "0.001234 µM ÷ 1,000 = 0.000001234 mM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µM",
+   "to": "mM",
+   "result": "123,456.789 mM",
+   "formula": [
+    "123,456,789 µM ÷ 1,000 = 123,456.789 mM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µM",
+   "to": "mM",
+   "result": "-0.00075 mM",
+   "formula": [
+    "-0.75 µM ÷ 1,000 = -0.00075 mM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µM",
+   "to": "mM",
+   "result": "0 mM",
+   "formula": [
+    "0 µM ÷ 1,000 = 0 mM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "µM",
+   "to": "M",
+   "result": "0.000001 M",
+   "formula": [
+    "1 µM ÷ 1,000,000 = 0.000001 M",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "µM",
+   "to": "M",
+   "result": "0.0005 M",
+   "formula": [
+    "500 µM ÷ 1,000,000 = 0.0005 M",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "µM",
+   "to": "M",
+   "result": "0.0000025 M",
+   "formula": [
+    "2.5 µM ÷ 1,000,000 = 0.0000025 M",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "µM",
+   "to": "M",
+   "result": "1.234 × 10⁻⁹ M",
+   "formula": [
+    "0.001234 µM ÷ 1,000,000 = 1.234 × 10⁻⁹ M",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "µM",
+   "to": "M",
+   "result": "123.456789 M",
+   "formula": [
+    "123,456,789 µM ÷ 1,000,000 = 123.456789 M",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "µM",
+   "to": "M",
+   "result": "-7.5 × 10⁻⁷ M",
+   "formula": [
+    "-0.75 µM ÷ 1,000,000 = -7.5 × 10⁻⁷ M",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "µM",
+   "to": "M",
+   "result": "0 M",
+   "formula": [
+    "0 µM ÷ 1,000,000 = 0 M",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mM",
+   "to": "nM",
+   "result": "1,000,000 nM",
+   "formula": [
+    "1 mM × 1,000,000 = 1,000,000 nM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mM",
+   "to": "nM",
+   "result": "500,000,000 nM",
+   "formula": [
+    "500 mM × 1,000,000 = 500,000,000 nM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mM",
+   "to": "nM",
+   "result": "2,500,000 nM",
+   "formula": [
+    "2.5 mM × 1,000,000 = 2,500,000 nM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mM",
+   "to": "nM",
+   "result": "1,234 nM",
+   "formula": [
+    "0.001234 mM × 1,000,000 = 1,234 nM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mM",
+   "to": "nM",
+   "result": "1.23456789 × 10¹⁴ nM",
+   "formula": [
+    "123,456,789 mM × 1,000,000 = 1.23456789 × 10¹⁴ nM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mM",
+   "to": "nM",
+   "result": "-750,000 nM",
+   "formula": [
+    "-0.75 mM × 1,000,000 = -750,000 nM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mM",
+   "to": "nM",
+   "result": "0 nM",
+   "formula": [
+    "0 mM × 1,000,000 = 0 nM",
+    "1 mM = 1,000,000 nM"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mM",
+   "to": "µM",
+   "result": "1,000 µM",
+   "formula": [
+    "1 mM × 1,000 = 1,000 µM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mM",
+   "to": "µM",
+   "result": "500,000 µM",
+   "formula": [
+    "500 mM × 1,000 = 500,000 µM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mM",
+   "to": "µM",
+   "result": "2,500 µM",
+   "formula": [
+    "2.5 mM × 1,000 = 2,500 µM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mM",
+   "to": "µM",
+   "result": "1.234 µM",
+   "formula": [
+    "0.001234 mM × 1,000 = 1.234 µM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mM",
+   "to": "µM",
+   "result": "123,456,789,000 µM",
+   "formula": [
+    "123,456,789 mM × 1,000 = 123,456,789,000 µM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mM",
+   "to": "µM",
+   "result": "-750 µM",
+   "formula": [
+    "-0.75 mM × 1,000 = -750 µM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mM",
+   "to": "µM",
+   "result": "0 µM",
+   "formula": [
+    "0 mM × 1,000 = 0 µM",
+    "1 mM = 1,000 µM"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mM",
+   "to": "mM",
+   "result": "1 mM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mM",
+   "to": "mM",
+   "result": "500 mM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mM",
+   "to": "mM",
+   "result": "2.5 mM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mM",
+   "to": "mM",
+   "result": "0.001234 mM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mM",
+   "to": "mM",
+   "result": "123,456,789 mM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mM",
+   "to": "mM",
+   "result": "-0.75 mM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mM",
+   "to": "mM",
+   "result": "0 mM",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1",
+   "from": "mM",
+   "to": "M",
+   "result": "0.001 M",
+   "formula": [
+    "1 mM ÷ 1,000 = 0.001 M",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "mM",
+   "to": "M",
+   "result": "0.5 M",
+   "formula": [
+    "500 mM ÷ 1,000 = 0.5 M",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "mM",
+   "to": "M",
+   "result": "0.0025 M",
+   "formula": [
+    "2.5 mM ÷ 1,000 = 0.0025 M",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "mM",
+   "to": "M",
+   "result": "0.000001234 M",
+   "formula": [
+    "0.001234 mM ÷ 1,000 = 0.000001234 M",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "mM",
+   "to": "M",
+   "result": "123,456.789 M",
+   "formula": [
+    "123,456,789 mM ÷ 1,000 = 123,456.789 M",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "mM",
+   "to": "M",
+   "result": "-0.00075 M",
+   "formula": [
+    "-0.75 mM ÷ 1,000 = -0.00075 M",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "mM",
+   "to": "M",
+   "result": "0 M",
+   "formula": [
+    "0 mM ÷ 1,000 = 0 M",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "M",
+   "to": "nM",
+   "result": "1,000,000,000 nM",
+   "formula": [
+    "1 M × 10⁹ = 1,000,000,000 nM",
+    "1 M = 10⁹ nM"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "M",
+   "to": "nM",
+   "result": "500,000,000,000 nM",
+   "formula": [
+    "500 M × 10⁹ = 500,000,000,000 nM",
+    "1 M = 10⁹ nM"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "M",
+   "to": "nM",
+   "result": "2,500,000,000 nM",
+   "formula": [
+    "2.5 M × 10⁹ = 2,500,000,000 nM",
+    "1 M = 10⁹ nM"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "M",
+   "to": "nM",
+   "result": "1,234,000 nM",
+   "formula": [
+    "0.001234 M × 10⁹ = 1,234,000 nM",
+    "1 M = 10⁹ nM"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "M",
+   "to": "nM",
+   "problem": "More than 10¹⁵ nM. Choose a larger unit."
+  },
+  {
+   "value": "-0.75",
+   "from": "M",
+   "to": "nM",
+   "result": "-750,000,000 nM",
+   "formula": [
+    "-0.75 M × 10⁹ = -750,000,000 nM",
+    "1 M = 10⁹ nM"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "M",
+   "to": "nM",
+   "result": "0 nM",
+   "formula": [
+    "0 M × 10⁹ = 0 nM",
+    "1 M = 10⁹ nM"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "M",
+   "to": "µM",
+   "result": "1,000,000 µM",
+   "formula": [
+    "1 M × 1,000,000 = 1,000,000 µM",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "M",
+   "to": "µM",
+   "result": "500,000,000 µM",
+   "formula": [
+    "500 M × 1,000,000 = 500,000,000 µM",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "M",
+   "to": "µM",
+   "result": "2,500,000 µM",
+   "formula": [
+    "2.5 M × 1,000,000 = 2,500,000 µM",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "M",
+   "to": "µM",
+   "result": "1,234 µM",
+   "formula": [
+    "0.001234 M × 1,000,000 = 1,234 µM",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "M",
+   "to": "µM",
+   "result": "1.23456789 × 10¹⁴ µM",
+   "formula": [
+    "123,456,789 M × 1,000,000 = 1.23456789 × 10¹⁴ µM",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "M",
+   "to": "µM",
+   "result": "-750,000 µM",
+   "formula": [
+    "-0.75 M × 1,000,000 = -750,000 µM",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "M",
+   "to": "µM",
+   "result": "0 µM",
+   "formula": [
+    "0 M × 1,000,000 = 0 µM",
+    "1 M = 1,000,000 µM"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "M",
+   "to": "mM",
+   "result": "1,000 mM",
+   "formula": [
+    "1 M × 1,000 = 1,000 mM",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "500",
+   "from": "M",
+   "to": "mM",
+   "result": "500,000 mM",
+   "formula": [
+    "500 M × 1,000 = 500,000 mM",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "M",
+   "to": "mM",
+   "result": "2,500 mM",
+   "formula": [
+    "2.5 M × 1,000 = 2,500 mM",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "M",
+   "to": "mM",
+   "result": "1.234 mM",
+   "formula": [
+    "0.001234 M × 1,000 = 1.234 mM",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "M",
+   "to": "mM",
+   "result": "123,456,789,000 mM",
+   "formula": [
+    "123,456,789 M × 1,000 = 123,456,789,000 mM",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "M",
+   "to": "mM",
+   "result": "-750 mM",
+   "formula": [
+    "-0.75 M × 1,000 = -750 mM",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "0",
+   "from": "M",
+   "to": "mM",
+   "result": "0 mM",
+   "formula": [
+    "0 M × 1,000 = 0 mM",
+    "1 M = 1,000 mM"
+   ]
+  },
+  {
+   "value": "1",
+   "from": "M",
+   "to": "M",
+   "result": "1 M",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "500",
+   "from": "M",
+   "to": "M",
+   "result": "500 M",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "2.5",
+   "from": "M",
+   "to": "M",
+   "result": "2.5 M",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.001234",
+   "from": "M",
+   "to": "M",
+   "result": "0.001234 M",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "123456789",
+   "from": "M",
+   "to": "M",
+   "result": "123,456,789 M",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-0.75",
+   "from": "M",
+   "to": "M",
+   "result": "-0.75 M",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0",
+   "from": "M",
+   "to": "M",
+   "result": "0 M",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.1",
+   "from": "mL",
+   "to": "µL",
+   "result": "100 µL",
+   "formula": [
+    "0.1 mL × 1,000 = 100 µL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "0.30000000000000004",
+   "from": "L",
+   "to": "L",
+   "result": "0.3 L",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1234567890123.5",
+   "from": "µL",
+   "to": "µL",
+   "result": "1.23456789012 × 10¹² µL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "999999999999.5",
+   "from": "ng",
+   "to": "ng",
+   "result": "1 × 10¹² ng",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0.0000009999999999995",
+   "from": "M",
+   "to": "M",
+   "result": "0.000001 M",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1e15",
+   "from": "mL",
+   "to": "L",
+   "result": "1 × 10¹² L",
+   "formula": [
+    "1 × 10¹⁵ mL ÷ 1,000 = 1 × 10¹² L",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "1e15",
+   "from": "mL",
+   "to": "nL",
+   "problem": "More than 10¹⁵ nL. Choose a larger unit."
+  },
+  {
+   "value": "1e15",
+   "from": "ng",
+   "to": "kg",
+   "result": "1,000 kg",
+   "formula": [
+    "1 × 10¹⁵ ng ÷ 10¹² = 1,000 kg",
+    "1 kg = 10¹² ng"
+   ]
+  },
+  {
+   "value": "1e15",
+   "from": "kg",
+   "to": "ng",
+   "problem": "More than 10¹⁵ ng. Choose a larger unit."
+  },
+  {
+   "value": "1e-15",
+   "from": "L",
+   "to": "nL",
+   "result": "0.000001 nL",
+   "formula": [
+    "1 × 10⁻¹⁵ L × 10⁹ = 0.000001 nL",
+    "1 L = 10⁹ nL"
+   ]
+  },
+  {
+   "value": "1e-15",
+   "from": "nL",
+   "to": "L",
+   "problem": "Less than 10⁻¹⁵ L. Choose a smaller unit."
+  },
+  {
+   "value": "1e-15",
+   "from": "kg",
+   "to": "mg",
+   "result": "1 × 10⁻⁹ mg",
+   "formula": [
+    "1 × 10⁻¹⁵ kg × 1,000,000 = 1 × 10⁻⁹ mg",
+    "1 kg = 1,000,000 mg"
+   ]
+  },
+  {
+   "value": "1e-9",
+   "from": "mL",
+   "to": "L",
+   "result": "1 × 10⁻¹² L",
+   "formula": [
+    "1 × 10⁻⁹ mL ÷ 1,000 = 1 × 10⁻¹² L",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "1e308",
+   "from": "L",
+   "to": "nL",
+   "problem": "Enter a number"
+  },
+  {
+   "value": "1e-99999",
+   "from": "L",
+   "to": "nL",
+   "problem": "Enter a number"
+  },
+  {
+   "value": "5e-324",
+   "from": "L",
+   "to": "nL",
+   "problem": "Enter a number"
+  },
+  {
+   "value": "1.5.2",
+   "from": "mL",
+   "to": "L",
+   "problem": "Enter a number"
+  },
+  {
+   "value": "1e-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+   "from": "mL",
+   "to": "L",
+   "problem": "Enter a number"
+  },
+  {
+   "value": "1.00000000000000000000000000000000000001",
+   "from": "L",
+   "to": "mL",
+   "result": "1,000 mL",
+   "formula": [
+    "1 L × 1,000 = 1,000 mL",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "1.234567890125",
+   "from": "mL",
+   "to": "mL",
+   "result": "1.23456789013 mL",
+   "formula": [
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "-1.234567890125",
+   "from": "L",
+   "to": "mL",
+   "result": "-1,234.56789013 mL",
+   "formula": [
+    "-1.23456789013 L × 1,000 = -1,234.56789013 mL",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "1.234567890135",
+   "from": "µg",
+   "to": "mg",
+   "result": "0.00123456789014 mg",
+   "formula": [
+    "1.23456789014 µg ÷ 1,000 = 0.00123456789014 mg",
+    "1 mg = 1,000 µg"
+   ]
+  }
+ ],
+ "dilution": [
+  {
+   "stock": "50",
+   "final": "1",
+   "total": "500",
+   "unit": "mL",
+   "result": "= 10 mL of 50× stock",
+   "detail": "plus 490 mL diluent, for 500 mL at 1×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "500 mL × 1 ÷ 50 = 10 mL",
+    "diluent = 500 mL − 10 mL = 490 mL"
+   ]
+  },
+  {
+   "stock": "3",
+   "final": "1",
+   "total": "100",
+   "unit": "µL",
+   "result": "= 33.3333333333 µL of 3× stock",
+   "detail": "plus 66.6666666667 µL diluent, for 100 µL at 1×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "100 µL × 1 ÷ 3 = 33.3333333333 µL",
+    "diluent = 100 µL − 33.3333333333 µL = 66.6666666667 µL"
+   ]
+  },
+  {
+   "stock": "10",
+   "final": "2",
+   "total": "25",
+   "unit": "mL",
+   "result": "= 5 mL of 10× stock",
+   "detail": "plus 20 mL diluent, for 25 mL at 2×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "25 mL × 2 ÷ 10 = 5 mL",
+    "diluent = 25 mL − 5 mL = 20 mL"
+   ]
+  },
+  {
+   "stock": "5",
+   "final": "5",
+   "total": "25",
+   "unit": "mL",
+   "result": "= 25 mL of 5× stock",
+   "detail": "plus 0 mL diluent, for 25 mL at 5×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "25 mL × 5 ÷ 5 = 25 mL",
+    "diluent = 25 mL − 25 mL = 0 mL"
+   ]
+  },
+  {
+   "stock": "1000",
+   "final": "1",
+   "total": "1",
+   "unit": "L",
+   "result": "= 1 mL of 1,000× stock",
+   "detail": "plus 0.999 L diluent, for 1 L at 1×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "1 L × 1 ÷ 1,000 = 0.001 L = 1 mL",
+    "diluent = 1 L − 0.001 L = 0.999 L"
+   ]
+  },
+  {
+   "stock": "1000",
+   "final": "999.5",
+   "total": "1",
+   "unit": "mL",
+   "result": "= 999.5 µL of 1,000× stock",
+   "detail": "plus 0.0005 mL diluent, for 1 mL at 999.5×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "1 mL × 999.5 ÷ 1,000 = 0.9995 mL = 999.5 µL",
+    "diluent = 1 mL − 0.9995 mL = 0.0005 mL"
+   ]
+  },
+  {
+   "stock": "2",
+   "final": "1",
+   "total": "1.999999999999",
+   "unit": "mL",
+   "result": "= 1 mL of 2× stock",
+   "detail": "plus 1 mL diluent, for 2 mL at 1×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "2 mL × 1 ÷ 2 = 1 mL",
+    "diluent = 2 mL − 1 mL = 1 mL"
+   ]
+  },
+  {
+   "stock": "1000",
+   "final": "1",
+   "total": "0.5",
+   "unit": "µL",
+   "result": "= 0.5 nL of 1,000× stock",
+   "detail": "plus 0.4995 µL diluent, for 0.5 µL at 1×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "0.5 µL × 1 ÷ 1,000 = 0.0005 µL = 0.5 nL",
+    "diluent = 0.5 µL − 0.0005 µL = 0.4995 µL"
+   ]
+  },
+  {
+   "stock": "1",
+   "final": "1",
+   "total": "5000",
+   "unit": "L",
+   "result": "= 5,000 L of 1× stock",
+   "detail": "plus 0 L diluent, for 5,000 L at 1×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "5,000 L × 1 ÷ 1 = 5,000 L",
+    "diluent = 5,000 L − 5,000 L = 0 L"
+   ]
+  },
+  {
+   "stock": "100",
+   "final": "99.9999",
+   "total": "500",
+   "unit": "mL",
+   "result": "= 499.9995 mL of 100× stock",
+   "detail": "plus 0.0005 mL diluent, for 500 mL at 99.9999×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "500 mL × 99.9999 ÷ 100 = 499.9995 mL",
+    "diluent = 500 mL − 499.9995 mL = 0.0005 mL"
+   ]
+  },
+  {
+   "stock": "1",
+   "final": "0.999999999999",
+   "total": "1",
+   "unit": "mL",
+   "result": "= 999.999999999 µL of 1× stock",
+   "detail": "plus 1 × 10⁻¹² mL diluent, for 1 mL at 0.999999999999×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "1 mL × 0.999999999999 ÷ 1 = 0.999999999999 mL = 999.999999999 µL",
+    "diluent = 1 mL − 0.999999999999 mL = 1 × 10⁻¹² mL"
+   ]
+  },
+  {
+   "stock": "3",
+   "final": "1",
+   "total": "1.0000000000049",
+   "unit": "mL",
+   "result": "= 333.333333335 µL of 3× stock",
+   "detail": "plus 0.66666666667 mL diluent, for 1 mL at 1×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "1 mL × 1 ÷ 3 ≈ 0.333333333335 mL = 333.333333335 µL",
+    "diluent = 1 mL − 0.333333333335 mL ≈ 0.66666666667 mL"
+   ]
+  },
+  {
+   "stock": "7",
+   "final": "2.5",
+   "total": "0.35",
+   "unit": "L",
+   "result": "= 125 mL of 7× stock",
+   "detail": "plus 0.225 L diluent, for 0.35 L at 2.5×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "0.35 L × 2.5 ÷ 7 = 0.125 L = 125 mL",
+    "diluent = 0.35 L − 0.125 L = 0.225 L"
+   ]
+  },
+  {
+   "stock": "1e15",
+   "final": "1e-15",
+   "total": "1e-15",
+   "unit": "nL",
+   "problem": "The stock volume would be less than 10⁻¹⁵ nL, outside the calculator's range."
+  },
+  {
+   "stock": "1",
+   "final": "0.999999999999999",
+   "total": "1e-15",
+   "unit": "nL",
+   "problem": "The diluent volume would be less than 10⁻¹⁵ nL, outside the calculator's range."
+  },
+  {
+   "stock": "1e15",
+   "final": "1e15",
+   "total": "1e15",
+   "unit": "L",
+   "result": "= 1 × 10¹⁵ L of 1 × 10¹⁵× stock",
+   "detail": "plus 0 L diluent, for 1 × 10¹⁵ L at 1 × 10¹⁵×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "1 × 10¹⁵ L × (1 × 10¹⁵) ÷ (1 × 10¹⁵) = 1 × 10¹⁵ L",
+    "diluent = 1 × 10¹⁵ L − 1 × 10¹⁵ L = 0 L"
+   ]
+  },
+  {
+   "stock": "1e308",
+   "final": "5e-16",
+   "total": "1e308",
+   "unit": "L",
+   "problem": "Enter a stock strength, a final strength and a total volume above zero."
+  },
+  {
+   "stock": "50",
+   "final": "100",
+   "total": "500",
+   "unit": "mL",
+   "problem": "A 50× stock cannot make a 100× solution. The final strength must be at most the stock strength."
+  },
+  {
+   "stock": "50",
+   "final": "0",
+   "total": "500",
+   "unit": "mL",
+   "problem": "Enter a stock strength, a final strength and a total volume above zero."
+  },
+  {
+   "stock": "50",
+   "final": "1",
+   "total": "",
+   "unit": "mL",
+   "problem": "Enter a stock strength, a final strength and a total volume above zero."
+  },
+  {
+   "stock": "50",
+   "final": "1",
+   "total": "12,5",
+   "unit": "mL",
+   "problem": "Enter a stock strength, a final strength and a total volume above zero."
+  },
+  {
+   "stock": "2",
+   "final": "1",
+   "total": "2.46913578025",
+   "unit": "mL",
+   "result": "= 1.23456789013 mL of 2× stock",
+   "detail": "plus 1.23456789013 mL diluent, for 2.46913578025 mL at 1×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "2.46913578025 mL × 1 ÷ 2 = 1.23456789013 mL",
+    "diluent = 2.46913578025 mL − 1.23456789013 mL ≈ 1.23456789013 mL"
+   ]
+  },
+  {
+   "stock": "50",
+   "final": "1e-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+   "total": "500",
+   "unit": "mL",
+   "problem": "Enter a stock strength, a final strength and a total volume above zero."
+  },
+  {
+   "stock": "1e-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+   "final": "1",
+   "total": "500",
+   "unit": "mL",
+   "problem": "Enter a stock strength, a final strength and a total volume above zero."
+  }
+ ]
+}

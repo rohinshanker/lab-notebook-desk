@@ -1,5 +1,10 @@
 /* Notebook Reader layout. Theme primitives live in theme.css. */
 
+/* Contains the window's margins so the page is exactly one viewport tall. */
+body {
+  display: flow-root;
+}
+
 .reader {
   position: relative;
   display: flex;
@@ -72,6 +77,50 @@
 
 .results .pane-heading {
   margin-top: 12px;
+}
+
+/* Linked Entries: a collapsible group above the Library list. */
+.linked {
+  margin-bottom: 12px;
+}
+
+.pane-toggle {
+  display: flex;
+  justify-content: flex-start;
+  gap: 5px;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+
+.pane-toggle,
+.pane-toggle[aria-expanded] {
+  box-shadow: none;
+}
+
+.pane-toggle::before {
+  content: "";
+  flex: none;
+  border-style: solid;
+  border-width: 5px 4px 0;
+  border-color: currentColor transparent transparent;
+}
+
+.pane-toggle[aria-expanded="false"]::before {
+  border-width: 4px 0 4px 5px;
+  border-color: transparent transparent transparent currentColor;
+}
+
+.pane-toggle:focus-visible {
+  outline-offset: 1px;
+}
+
+.linked-empty {
+  margin: 4px;
+  line-height: 1.5;
+  opacity: 0.85;
 }
 
 .library-message {
@@ -382,7 +431,7 @@ mark {
   }
 }
 
-/* Inline quantities open the converter. */
+/* Inline quantities open the Unit Calculator. */
 .qty {
   display: inline;
   min-height: 0;
@@ -426,13 +475,21 @@ mark {
   flex: 0 0 auto;
 }
 
-/* Converter window */
+/* Unit Calculator window */
 .units {
   position: fixed;
   right: 24px;
   bottom: 48px;
   z-index: 10;
-  width: 320px;
+  width: 340px;
+  max-height: calc(100dvh - 12px);
+  overflow-y: auto;
+  box-shadow: var(--border-window), 3px 3px 0 rgb(0 0 0 / 35%);
+}
+
+.units-top {
+  top: 16px;
+  bottom: auto;
 }
 
 .units[hidden] {
@@ -447,33 +504,180 @@ mark {
   background: var(--surface) url("assets/icons/close.svg") no-repeat center;
 }
 
-.units-form {
+.calc-tabs {
+  display: flex;
+  margin: 6px 6px 0;
+  padding-left: 2px;
+}
+
+.calc-tab,
+.calc-tab:active {
+  position: relative;
+  top: 2px;
+  min-height: 22px;
+  padding: 0 10px;
+  box-shadow: inset 1px 1px var(--button-highlight), inset -1px 0 var(--window-frame), inset -2px 0 var(--button-shadow);
+}
+
+.calc-tab[aria-selected="true"] {
+  top: 0;
+  z-index: 1;
+  min-height: 25px;
+  font-weight: 700;
+}
+
+.calc-panel {
+  margin: 0 6px 6px;
+  padding: 10px 8px 8px;
+  box-shadow: inset 1px 1px var(--button-highlight), inset -1px -1px var(--window-frame), inset -2px -2px var(--button-shadow);
+}
+
+/* Fields align at the top so a hint under one field does not shift its neighbour. */
+.calc-grid,
+.stock-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
   gap: 6px;
 }
 
-.units-form label {
+.calc-grid {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+#unit-swap {
+  align-self: end;
+}
+
+.stock-grid .wide {
+  grid-column: 1 / -1;
+}
+
+.calc-panel label {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
 }
 
-.units-value {
-  grid-column: 1 / -1;
+.calc-panel input,
+.calc-panel select {
+  width: 100%;
 }
 
-.units-result {
-  grid-column: 1 / -1;
-  margin: 2px 0 0;
+.pair {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pair input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pair .pick {
+  flex: 0 0 76px;
+}
+
+.times {
+  flex: none;
+  font-weight: 700;
+}
+
+/* A native select whose closed face shows only the short unit over its hidden text. */
+.pick {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.pick select {
+  color: transparent;
+}
+
+.pick option {
+  color: var(--text-color);
+}
+
+.pick-face {
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/*
+ * Forced colors: the native picker shows alone, as wide as its longest label.
+ * Its text gets a field colour pair here rather than waiting for the engine to
+ * repaint the transparent text, which bundled WebKit does not do.
+ */
+@media (forced-colors: active) {
+  .pair .pick {
+    flex: none;
+  }
+
+  .pick select {
+    appearance: auto;
+    background: Field;
+    color: FieldText;
+  }
+
+  .pick-face {
+    display: none;
+  }
+}
+
+.calc-answer {
+  margin: 8px 0 0;
   padding: 6px;
   font-family: var(--font-body);
-  font-size: 15px;
 }
 
-.units-result output {
+.calc-answer p {
+  margin: 0;
+}
+
+.calc-result {
+  font-size: 15px;
   font-weight: 700;
+}
+
+.calc-answer .calc-detail {
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.calc-answer .calc-formula {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid #c0c0c0;
+  color: #333;
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-formula:empty {
+  display: none;
+}
+
+.calc-formula b {
+  font-weight: 600;
+}
+
+.calc-problem,
+.calc-hint {
+  color: #a00000;
+  font-size: 13px;
+}
+
+.calc-hint {
+  font-family: var(--font-body);
 }
 
 /* Mobile: one column, library as a drawer over the document. */
@@ -547,9 +751,33 @@ mark {
     left: 6px;
     width: auto;
   }
+
+  .units-top {
+    top: 6px;
+    bottom: auto;
+  }
 }
 
 @media (pointer: coarse) {
+  .pane-toggle,
+  .units input,
+  .units select {
+    min-height: 32px;
+  }
+
+  .title-bar-close {
+    min-width: 28px;
+    min-height: 28px;
+  }
+
+  .calc-tab {
+    min-height: 32px;
+  }
+
+  .calc-tab[aria-selected="true"] {
+    min-height: 35px;
+  }
+
   .line input,
   .doc-table .mark input {
     width: 20px;

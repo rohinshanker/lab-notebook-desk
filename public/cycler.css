@@ -247,3 +247,11 @@ input[aria-invalid="true"] {
   font-weight: bold;
   min-width: 4.5em;
 }
+
+/* Touch: the Open menu and the Forever row match the 32px buttons (theme.css). */
+@media (pointer: coarse) {
+  .cy-toolbar select,
+  .cy-check {
+    min-height: 32px;
+  }
+}

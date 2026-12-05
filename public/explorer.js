@@ -1,10 +1,157 @@
 // Explorer: a read-only folder view over a saved project and its local files.
 // Paths are opaque strings issued by /api/files; the page never builds them.
 // The project name comes from /api/files at runtime.
-import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
+import { formatSize, iconImage, safeDownload, fileIcon, watchReturn } from "./file-types.js";
+import { workspaceStorageKey } from "./workspace-storage.js";
 
-(() => {
+/** "1 folder", "2 files": a count and its noun, singular for exactly one. */
+function counted(count, noun) {
+  return count + " " + noun + (count === 1 ? "" : "s");
+}
+
+/**
+ * Status-bar text for an /api/files listing. Benchling folders report the
+ * project's saved-record total; Workspace files listings have no total and
+ * count files instead.
+ */
+export function listingStatus(listing) {
+  const folders = counted(listing.folders, "folder");
+  if (!Number.isInteger(listing.total)) return folders + ", " + counted(listing.documents, "file");
+  const scope = typeof listing.project === "string" && listing.project ? " in " + listing.project : "";
+  return folders + ", " + counted(listing.documents, "document") + " · " + counted(listing.total, "saved record") + scope;
+}
+
+/** Formats an ISO timestamp as local "YYYY-MM-DD HH:MM", as the reader does; other strings pass through. */
+export function formatTimestamp(value) {
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(value)) return value;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+// ---- Folder tree: pure state helpers ------------------------------------------
+//
+// A listing's folders expand in place. `expanded` maps each expanded folder's
+// path to the path of the folder that lists it (paths stay opaque). `children`
+// maps a folder's path to {status: "loading" | "loaded" | "error", entries,
+// error, slow}; `slow` marks a load that has taken long enough to show.
+
+/**
+ * The rows the tree shows, depth first. Items are {type: "item", entry, level,
+ * posinset, setsize, parents, expanded}, where `parents` lists the expanded
+ * folders above the row and `expanded` is null for documents. An expanded
+ * folder is followed by its children, or by one {type: "status", status:
+ * "loading" | "empty" | "error", folder, level, error} line while it has none
+ * to show; a load that is not yet slow shows nothing.
+ */
+export function treeRows(entries, expanded, children, level = 1, parents = []) {
+  const rows = [];
+  entries.forEach((entry, index) => {
+    const folder = entry.type === "folder";
+    const open = folder && expanded.has(entry.path) && !parents.includes(entry.path);
+    rows.push({ type: "item", entry, level, posinset: index + 1, setsize: entries.length, parents, expanded: folder ? open : null });
+    if (!open) return;
+    const inner = [...parents, entry.path];
+    const line = (status, error) => rows.push({ type: "status", status, folder: entry.path, level: level + 1, parents: inner, error });
+    const child = children.get(entry.path);
+    if (child?.status === "loaded" && child.entries.length) rows.push(...treeRows(child.entries, expanded, children, level + 1, inner));
+    else if (child?.status === "loaded") line("empty");
+    else if (child?.status === "error") line("error", child.error);
+    else if (child?.slow) line("loading");
+  });
+  return rows;
+}
+
+/**
+ * What ArrowRight or ArrowLeft does on item row `index` of `items`:
+ * {expand: row}, {collapse: row}, {move: index} or null.
+ */
+export function arrowAction(items, index, key) {
+  const row = items[index];
+  if (!row) return null;
+  if (key === "ArrowRight") {
+    if (row.expanded === false) return { expand: row };
+    const next = items[index + 1];
+    return row.expanded && next && next.parents.at(-1) === row.entry.path ? { move: index + 1 } : null;
+  }
+  if (key !== "ArrowLeft") return null;
+  if (row.expanded) return { collapse: row };
+  const parent = row.parents.at(-1);
+  const at = parent === undefined ? -1 : items.findIndex((item) => item.entry.path === parent);
+  return at >= 0 ? { move: at } : null;
+}
+
+/**
+ * False while `win` sits inside an inert part of a page above it, such as a
+ * background desk tab: focus moved there would leave the page the person sees.
+ * A cross-origin parent hides its frame element (null), which ends the walk.
+ */
+export function inView(win) {
+  for (let w = win; w.frameElement; w = w.parent) if (w.frameElement.closest("[inert]")) return false;
+  return true;
+}
+
+/**
+ * The storage that `open()` returns, behind getItem and setItem that never
+ * throw: a browser blocking site data refuses even the sessionStorage getter.
+ * A refused read is null; a refused write is forgotten.
+ */
+export function safeStorage(open) {
+  const use = (action, fallback) => {
+    try {
+      const storage = open();
+      return storage ? action(storage) : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+  return {
+    getItem: (key) => use((storage) => storage.getItem(key), null),
+    setItem: (key, value) => void use((storage) => storage.setItem(key, value)),
+  };
+}
+
+/** The expanded folders stored in `store` (a safeStorage), or none when nothing valid is stored. */
+export function readExpanded(store, key) {
+  try {
+    const saved = JSON.parse(store.getItem(key));
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return new Map();
+    return new Map(Object.entries(saved).filter(([, parent]) => typeof parent === "string"));
+  } catch {
+    return new Map();
+  }
+}
+
+/** Stores the expanded folders in `store` (a safeStorage); a refused write lasts for this page only. */
+export function writeExpanded(store, key, expanded) {
+  store.setItem(key, JSON.stringify(Object.fromEntries(expanded)));
+}
+
+/** Drops the folders `parent` used to list but no longer does, now that its `entries` are known. */
+export function pruneExpanded(expanded, parent, entries) {
+  const folders = new Set(entries.filter((entry) => entry.type === "folder").map((entry) => entry.path));
+  return new Map([...expanded].filter(([path, from]) => from !== parent || folders.has(path)));
+}
+
+/**
+ * The folders between `folder` and `item`, outermost first, or null when `item`
+ * is not below `folder`. Paths join names that are each percent-encoded, so a
+ * literal "/" only ever separates names and every prefix is a folder's path.
+ */
+export function folderChain(folder, item) {
+  if (typeof folder !== "string" || typeof item !== "string" || !item) return null;
+  const names = item.split("/");
+  const depth = folder ? folder.split("/").length : 0;
+  if (names.includes("") || names.length <= depth || (folder && names.slice(0, depth).join("/") !== folder)) return null;
+  return names.slice(depth + 1).map((_, index) => names.slice(0, depth + 1 + index).join("/"));
+}
+
+function startExplorer() {
   const PREVIEW_DELAY_MS = 120;
+  // A folder load shows its "Loading…" line only after this long, so quick loads do not flash it.
+  const SLOW_LOAD_MS = 250;
+  const EXPANDED_KEY = workspaceStorageKey("ex-expanded");
   const READER_KINDS = ["Note", "Protocol"];
   const NARROW = window.matchMedia("(max-width: 760px)");
   const $ = (id) => document.getElementById(id);
@@ -14,7 +161,16 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
     forward: $("ex-forward"), up: $("ex-up"), refresh: $("ex-refresh"),
     types: $("ex-types"), title: $("ex-title-text"),
   };
-  const state = { listing: null, entries: [], active: -1, item: "" };
+  // `items` are the visible tree rows (treeRows items plus their <li>); `active`
+  // indexes them. `pending` is an address item that waits for expanded folders;
+  // `opened` records the folders expanded to reach `item` from listing `path`, so
+  // they close again if it is not found, even after a Refresh of that address.
+  const NOT_OPENED = Object.freeze({ path: "", item: "", folders: Object.freeze([]) });
+  const LINK_FAILED = "Could not open the folder holding the linked item.";
+  const state = { listing: null, entries: [], items: [], active: -1, activePath: "", item: "", pending: "", opened: NOT_OPENED };
+  // Without storage, expansions last for the page and Forward stays disabled (see maxIndex).
+  const store = safeStorage(() => window.sessionStorage);
+  const tree = { expanded: readExpanded(store, EXPANDED_KEY), children: new Map(), nodes: new Map() };
   let listRequest = null;
   let previewRequest = null;
   let previewTimer = 0;
@@ -41,14 +197,15 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
     return (history.state && Number.isInteger(history.state.idx)) ? history.state.idx : 0;
   }
 
+  /** The furthest history index this tab has pushed; 0 when storage is refused, so Forward never offers a move it cannot check. */
   function maxIndex() {
-    return Number(sessionStorage.getItem("ex-max-index") || 0);
+    return Number(store.getItem("ex-max-index") || 0);
   }
 
   function pushPath(path) {
     const idx = historyIndex() + 1;
     history.pushState({ idx }, "", urlFor(path, ""));
-    sessionStorage.setItem("ex-max-index", String(idx));
+    store.setItem("ex-max-index", String(idx));
   }
 
   function replaceItem(item) {
@@ -62,10 +219,18 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
     els.types.href = "/file-types.html?" + new URLSearchParams({ from: location.pathname + location.search }).toString();
   }
 
+  /** Focuses the listing, unless Explorer is a background desk tab. */
+  function focusList() {
+    if (inView(window)) els.list.focus({ preventScroll: true });
+  }
+
   function updateNavButtons() {
+    const focused = document.activeElement;
     els.back.disabled = historyIndex() <= 0;
     els.forward.disabled = historyIndex() >= maxIndex();
     els.up.disabled = !state.listing || state.listing.parent === null;
+    // A button that disables itself under the keyboard hands focus to the listing.
+    if ([els.back, els.forward, els.up].includes(focused) && focused.disabled && document.hasFocus()) focusList();
   }
 
   // ---- Fetching ----------------------------------------------------------------
@@ -94,6 +259,9 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
 
   async function load(path, item, refresh) {
     if (listRequest) listRequest.abort();
+    // An item still waiting from the previous address can no longer be selected.
+    state.pending = "";
+    resetTree();
     const controller = new AbortController();
     listRequest = controller;
     els.list.setAttribute("aria-busy", "true");
@@ -161,16 +329,15 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
   }
 
   function countText(count) {
-    return count + (count === 1 ? " document" : " documents");
+    return counted(count, "document");
   }
 
   function shortDate(iso) {
-    return typeof iso === "string" ? iso.slice(0, 10) : "";
+    return typeof iso === "string" ? formatTimestamp(iso).slice(0, 10) : "";
   }
 
   function longDate(iso) {
-    const date = new Date(iso);
-    return Number.isNaN(date.getTime()) ? (iso || "Unknown") : date.toLocaleString();
+    return (typeof iso === "string" && formatTimestamp(iso)) || "Unknown";
   }
 
   function renderCrumbs(crumbs) {
@@ -195,15 +362,27 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
     });
   }
 
-  function entryRow(entry, index) {
+  /** The tree row for `entry`, reused across redraws so icons never reload. */
+  function entryRow(entry) {
+    const cached = tree.nodes.get(entry.path);
+    if (cached) return cached;
     const li = node("li", "ex-entry ex-entry-" + entry.type);
-    li.id = "ex-entry-" + index;
-    li.setAttribute("role", "option");
-    li.setAttribute("aria-selected", "false");
+    li.setAttribute("role", "treeitem");
     const name = node("span", "ex-entry-name");
+    // Folders get a caret; documents keep its width so names line up.
+    const caret = node("span", entry.type === "folder" ? "ex-caret" : "ex-caret ex-caret-none");
+    caret.setAttribute("aria-hidden", "true");
+    if (entry.type === "folder") {
+      caret.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const row = state.items[indexOfPath(entry.path)];
+        if (row) setExpanded(row, !row.expanded);
+        focusList();
+      });
+    }
     name.append(iconImage(document, iconItem(entry), { size: 16, className: "ex-icon" }));
     name.append(node("span", "ex-entry-label", entry.type === "folder" ? entry.name : entry.label));
-    li.append(name);
+    li.append(caret, name);
     const type = typeText(entry);
     const updated = shortDate(entry.updated);
     const said = entry.type === "folder" ? [entry.name, "folder"] : [entry.label, type];
@@ -213,17 +392,193 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
       said.push(count);
     }
     if (updated) said.push("updated " + updated);
-    li.append(node("span", "ex-entry-kind", type));
+    const kind = node("span", "ex-entry-kind", type);
+    kind.title = type;
+    li.append(kind);
     li.append(node("span", "ex-entry-updated ex-col-updated", updated));
     li.setAttribute("aria-label", said.join(", "));
     if (entry.type !== "folder") li.title = entry.name + " · " + entry.id;
     li.addEventListener("click", () => {
       if (entry.type === "folder") openFolder(entry.path);
-      else select(index, true);
-      els.list.focus({ preventScroll: true });
+      else select(indexOfPath(entry.path), true);
+      focusList();
       if (entry.type === "document" && NARROW.matches) els.preview.scrollIntoView({ block: "start" });
     });
+    tree.nodes.set(entry.path, li);
     return li;
+  }
+
+  // ---- Folder tree ------------------------------------------------------------
+
+  function indexOfPath(path) {
+    return path ? state.items.findIndex((row) => row.entry.path === path) : -1;
+  }
+
+  function loading() {
+    return [...tree.children.values()].some((record) => record.status === "loading");
+  }
+
+  function saveExpanded(expanded) {
+    tree.expanded = expanded;
+    writeExpanded(store, EXPANDED_KEY, expanded);
+  }
+
+  /** Stops and forgets a folder's load or error, so expanding it asks again. */
+  function forget(path) {
+    const record = tree.children.get(path);
+    if (!record || record.status === "loaded") return;
+    record.controller.abort();
+    clearTimeout(record.timer);
+    tree.children.delete(path);
+  }
+
+  function resetTree() {
+    for (const path of [...tree.children.keys()]) forget(path);
+    tree.children.clear();
+  }
+
+  function treeLine(row, id) {
+    const text = { loading: "Loading…", empty: "Empty", error: row.error + " Collapse and expand to try again." }[row.status];
+    const line = node("li", "ex-tree-line ex-tree-" + row.status, text);
+    line.id = id;
+    line.setAttribute("role", "none");
+    line.setAttribute("aria-hidden", "true");
+    line.style.setProperty("--ex-depth", String(row.level - 1));
+    // Screen readers hear the line as the folder's description.
+    tree.nodes.get(row.folder)?.setAttribute("aria-describedby", id);
+    return line;
+  }
+
+  /** Redraws the visible rows, starts loads for expanded folders and keeps the selection. */
+  function renderTree() {
+    const items = [];
+    let lines = 0;
+    const nodes = treeRows(state.entries, tree.expanded, tree.children).map((row) => {
+      if (row.type === "status") return treeLine(row, "ex-line-" + lines++);
+      const li = entryRow(row.entry);
+      li.id = "ex-entry-" + items.length;
+      li.setAttribute("aria-level", String(row.level));
+      li.setAttribute("aria-posinset", String(row.posinset));
+      li.setAttribute("aria-setsize", String(row.setsize));
+      li.setAttribute("aria-selected", "false");
+      li.removeAttribute("aria-describedby");
+      li.style.setProperty("--ex-depth", String(row.level - 1));
+      if (row.expanded === null) li.removeAttribute("aria-expanded");
+      else li.setAttribute("aria-expanded", String(row.expanded));
+      li.setAttribute("aria-busy", String(Boolean(row.expanded) && tree.children.get(row.entry.path)?.status === "loading"));
+      items.push({ ...row, li });
+      return li;
+    });
+    els.list.replaceChildren(...nodes);
+    state.items = items;
+    const open = new Set(items.filter((row) => row.expanded).map((row) => row.entry.path));
+    for (const path of [...tree.children.keys()]) if (!open.has(path)) forget(path);
+    for (const row of items) {
+      if (!row.expanded || tree.children.has(row.entry.path)) continue;
+      loadChildren(row.entry);
+      row.li.setAttribute("aria-busy", "true");
+    }
+    state.active = -1;
+    const at = indexOfPath(state.activePath);
+    if (at >= 0) markActive(at, false);
+    else els.list.removeAttribute("aria-activedescendant");
+  }
+
+  async function loadChildren(folder) {
+    const controller = new AbortController();
+    const record = { status: "loading", controller, slow: false, timer: 0 };
+    tree.children.set(folder.path, record);
+    const current = () => tree.children.get(folder.path) === record;
+    record.timer = setTimeout(() => {
+      if (!current()) return;
+      record.slow = true;
+      renderTree();
+    }, SLOW_LOAD_MS);
+    try {
+      const listing = await getJSON("/api/files?" + new URLSearchParams({ path: folder.path }).toString(), controller);
+      if (!current()) return;
+      if (!Array.isArray(listing?.entries)) throw new Error("The desk server returned an unreadable folder.");
+      Object.assign(record, { status: "loaded", entries: listing.entries });
+      saveExpanded(pruneExpanded(tree.expanded, folder.path, listing.entries));
+    } catch (error) {
+      if (error.name === "AbortError" || !current()) return;
+      Object.assign(record, { status: "error", error: error.message });
+    } finally {
+      clearTimeout(record.timer);
+    }
+    renderTree();
+    settlePending();
+    // A retry that worked ends the failure the status line reported, unless something newer replaced it.
+    const failing = [...tree.children.values()].some((other) => other.status === "error");
+    if (record.status === "loaded" && !failing && els.status.textContent === LINK_FAILED) setStatus(listingStatus(state.listing));
+  }
+
+  /** Expands or collapses a folder row in place; a selection inside a collapsed folder moves to it. */
+  function setExpanded(row, open) {
+    const path = row.entry.path;
+    const expanded = new Map(tree.expanded);
+    if (open) expanded.set(path, row.parents.at(-1) ?? state.listing.path);
+    else expanded.delete(path);
+    saveExpanded(expanded);
+    if (!open) forget(path);
+    if (!open && state.pending.startsWith(path + "/")) {
+      // Closing a folder on the way to a waiting address item cancels it.
+      state.pending = "";
+      state.opened = NOT_OPENED;
+      replaceItem("");
+    }
+    const inside = !open && Boolean(state.items[state.active]?.parents.includes(path));
+    renderTree();
+    if (inside) select(indexOfPath(path), true);
+  }
+
+  /** Selects the address's item once expanded folders show it, or gives up when none still loads. */
+  function settlePending() {
+    if (!state.pending) return;
+    const found = indexOfPath(state.pending);
+    if (found >= 0) {
+      state.opened = NOT_OPENED;
+      select(found, true);
+    } else if (!loading()) {
+      dropItem(state.pending);
+    }
+  }
+
+  /** Expands the folders between this listing and the address's item, as carets would. */
+  function openTowards(item) {
+    const from = state.listing.path;
+    if (state.opened.path !== from || state.opened.item !== item) state.opened = { path: from, item, folders: [] };
+    const chain = folderChain(from, item) || [];
+    const expanded = new Map(tree.expanded);
+    chain.forEach((path, index) => {
+      if (expanded.has(path)) return;
+      expanded.set(path, index ? chain[index - 1] : from);
+      state.opened.folders.push(path);
+    });
+    if (expanded.size !== tree.expanded.size) saveExpanded(expanded);
+  }
+
+  /**
+   * Gives up on an address item that could not be shown: clears it, selects the
+   * first row and says why in the status line, naming only the folder searched.
+   * A missing item also closes the folders opened for it; a folder that failed
+   * to load stays open with its retry line.
+   */
+  function dropItem(item) {
+    const failed = (folderChain(state.listing.path, item) || []).some((path) => tree.children.get(path)?.status === "error");
+    const opened = state.opened.path === state.listing.path && state.opened.item === item ? state.opened.folders : [];
+    state.pending = "";
+    state.opened = NOT_OPENED;
+    if (!failed && opened.length) {
+      const expanded = new Map(tree.expanded);
+      for (const path of opened) expanded.delete(path);
+      saveExpanded(expanded);
+      renderTree();
+    }
+    replaceItem("");
+    clearPreview();
+    if (state.items.length) select(0, true);
+    setStatus(failed ? LINK_FAILED : "The linked item was not found in " + (state.listing.name || projectName()) + ".");
   }
 
   function renderListing(listing, item) {
@@ -235,19 +590,28 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
     const appName = project ? project + " Explorer" : "Explorer";
     els.title.textContent = appName;
     document.title = (listing.name && listing.name !== project ? listing.name + " · " : "") + appName;
-    els.list.replaceChildren(...listing.entries.map(entryRow));
-    const folders = listing.folders + (listing.folders === 1 ? " folder" : " folders");
-    const scope = project ? " in " + project : "";
-    setStatus(folders + ", " + countText(listing.documents) + " · " + listing.total + " saved records" + scope);
+    resetTree();
+    tree.nodes.clear();
+    saveExpanded(pruneExpanded(tree.expanded, listing.path, listing.entries));
+    state.activePath = "";
+    state.pending = "";
+    if (item) openTowards(item);
+    renderTree();
+    setStatus(listingStatus(listing));
     if (!listing.entries.length) showMessage("This folder is empty.", false);
-    state.active = -1;
-    const wanted = listing.entries.findIndex((entry) => entry.path === item);
+    const wanted = indexOfPath(item);
     if (wanted >= 0) {
       select(wanted, true);
-    } else {
-      if (item) replaceItem("");
+    } else if (item && loading()) {
+      // The item is inside a folder that is still loading.
       clearPreview();
-      if (listing.entries.length) select(0, true);
+      state.pending = item;
+      markActive(0, true);
+    } else if (item) {
+      dropItem(item);
+    } else {
+      clearPreview();
+      if (state.items.length) select(0, true);
     }
     updateNavButtons();
   }
@@ -255,7 +619,11 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
   function renderListingError(error) {
     state.listing = null;
     state.entries = [];
-    els.list.replaceChildren();
+    state.activePath = "";
+    state.pending = "";
+    resetTree();
+    tree.nodes.clear();
+    renderTree();
     renderCrumbs([{ name: project || "Top folder", path: "" }, { name: "Not found", path: "" }]);
     clearPreview();
     showMessage(error.message, error.status === 404 || error.status === 400);
@@ -388,17 +756,23 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
 
   // ---- Selection and navigation -----------------------------------------------
 
-  function select(index, showPreview) {
-    if (index < 0 || index >= state.entries.length) return;
-    const rows = els.list.children;
-    if (state.active >= 0 && rows[state.active]) rows[state.active].setAttribute("aria-selected", "false");
+  /** Marks visible row `index` as the active one; `scroll` brings it into view. */
+  function markActive(index, scroll) {
+    state.items[state.active]?.li.setAttribute("aria-selected", "false");
+    const row = state.items[index];
     state.active = index;
-    const row = rows[index];
-    row.setAttribute("aria-selected", "true");
-    els.list.setAttribute("aria-activedescendant", row.id);
-    row.scrollIntoView({ block: "nearest" });
+    state.activePath = row.entry.path;
+    row.li.setAttribute("aria-selected", "true");
+    els.list.setAttribute("aria-activedescendant", row.li.id);
+    if (scroll) row.li.scrollIntoView({ block: "nearest" });
+  }
+
+  function select(index, showPreview) {
+    if (index < 0 || index >= state.items.length) return;
+    markActive(index, true);
     if (!showPreview) return;
-    const entry = state.entries[index];
+    state.pending = "";
+    const entry = state.items[index].entry;
     if (state.item === entry.path) return;
     state.item = entry.path;
     replaceItem(entry.type === "document" ? entry.path : "");
@@ -412,13 +786,15 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
     previewTimer = setTimeout(() => loadPreview(entry), PREVIEW_DELAY_MS);
   }
 
+  /** Steps into `path`; a repeat while that folder is still loading (a double-click) is ignored. */
   function openFolder(path) {
+    if (listRequest && readLocation().path === path) return;
     pushPath(path);
     load(path, "", false);
   }
 
   function openActive() {
-    const entry = state.entries[state.active];
+    const entry = state.items[state.active]?.entry;
     if (!entry) return;
     if (entry.type === "folder") {
       openFolder(entry.path);
@@ -438,11 +814,11 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
     const now = Date.now();
     typed = (now - typedAt > 700 ? "" : typed) + key.toLowerCase();
     typedAt = now;
-    const count = state.entries.length;
+    const count = state.items.length;
     const start = typed.length === 1 ? state.active + 1 : state.active;
     for (let step = 0; step < count; step += 1) {
       const index = (Math.max(start, 0) + step) % count;
-      const entry = state.entries[index];
+      const entry = state.items[index].entry;
       const label = (entry.type === "folder" ? entry.name : entry.label).toLowerCase();
       if (label.startsWith(typed)) {
         select(index, true);
@@ -452,14 +828,20 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
   }
 
   function onListKey(event) {
-    const last = state.entries.length - 1;
+    const last = state.items.length - 1;
     const page = Math.max(1, Math.floor(els.list.clientHeight / 28) - 1);
     const moves = {
       ArrowDown: state.active + 1, ArrowUp: state.active - 1, Home: 0, End: last,
       PageDown: Math.min(last, state.active + page), PageUp: Math.max(0, state.active - page),
     };
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key in moves) {
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      const action = arrowAction(state.items, state.active, event.key);
+      if (action?.expand) setExpanded(action.expand, true);
+      else if (action?.collapse) setExpanded(action.collapse, false);
+      else if (action) select(action.move, true);
+    } else if (event.key in moves) {
       event.preventDefault();
       select(Math.max(0, Math.min(last, moves[event.key])), true);
     } else if (event.key === "Enter") {
@@ -496,16 +878,18 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
   function start() {
     if (!history.state || !Number.isInteger(history.state.idx)) {
       history.replaceState({ idx: 0 }, "", location.href);
-      sessionStorage.setItem("ex-max-index", "0");
+      store.setItem("ex-max-index", "0");
     }
     els.back.addEventListener("click", () => history.back());
     els.forward.addEventListener("click", () => history.forward());
     els.up.addEventListener("click", goUp);
     els.refresh.addEventListener("click", refresh);
+    watchReturn(globalThis.navigation, els.types, window);
     els.list.addEventListener("keydown", onListKey);
     els.list.addEventListener("dblclick", (event) => {
-      const row = event.target instanceof Element ? event.target.closest("[role=option]") : null;
-      if (row && row.id === "ex-entry-" + state.active && state.entries[state.active].type === "document") openActive();
+      const row = event.target instanceof Element ? event.target.closest("[role=treeitem]") : null;
+      const active = state.items[state.active];
+      if (row && active && row === active.li && active.entry.type === "document") openActive();
     });
     document.addEventListener("keydown", onGlobalKey);
     window.addEventListener("popstate", () => {
@@ -514,8 +898,10 @@ import { formatSize, iconImage, safeDownload, fileIcon } from "./file-types.js";
     });
     const initial = readLocation();
     load(initial.path, initial.item, false);
-    els.list.focus({ preventScroll: true });
+    focusList();
   }
 
   start();
-})();
+}
+
+if (typeof document !== "undefined" && document.getElementById("ex-list")) startExplorer();
