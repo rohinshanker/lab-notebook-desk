@@ -173,9 +173,10 @@ class WorkspaceFiles:
         rows.sort(key=lambda item: (item["type"] != "folder", item["name"].casefold(), item["name"]))
         folders = sum(item["type"] == "folder" for item in rows)
         crumbs = self.crumbs(parts)
+        # No "total": that counts the project's saved records, which these files are not.
         return {"project": self.project, "name": crumbs[-1]["name"], "crumbs": crumbs, "path": path,
                 "parent": crumbs[-2]["path"], "entries": rows, "folders": folders,
-                "documents": len(rows) - folders, "total": len(rows)}
+                "documents": len(rows) - folders}
 
     def preview(self, path):
         parts = self.parts(path)

@@ -53,6 +53,15 @@ export function resolveOpen(value, saved) {
   return null;
 }
 
+/** Open menu contents: its accessible label and groups of [text, value] options. */
+export function openMenu(saved) {
+  const names = Object.keys(saved).sort((a, b) => a.localeCompare(b));
+  const groups = [{ label: "Saved on this device", options: names.map((n) => [n, openValue("saved", n)]) }];
+  if (!TEMPLATES.length) return { label: "Open a saved program", groups };
+  groups.unshift({ label: "Templates", options: TEMPLATES.map((t) => [t.label, openValue("template", t.id)]) });
+  return { label: "Open a template or saved program", groups };
+}
+
 export function emptyDraft() {
   return { name: "New program", volume: "", lid: "", steps: [] };
 }
@@ -308,19 +317,23 @@ export function fileNameFor(name) {
 
 // ---------------------------------------------------------------- storage
 
-/** Reads {draft, saved}; `error` is set when stored data could not be read. */
+/**
+ * Reads {draft, saved}; `error` is set when stored data could not be read,
+ * and `unavailable` too when storage itself refused the read.
+ * `saved` has no prototype, so any program name is an ordinary key.
+ */
 export function readStore(storage) {
-  const empty = { draft: null, saved: {}, error: null };
+  const empty = { draft: null, saved: Object.create(null), error: null };
   let text;
   try {
     text = storage.getItem(STORAGE_KEY);
   } catch (e) {
-    return { ...empty, error: `Local storage is unavailable (${e.message}).` };
+    return { ...empty, error: `Local storage is unavailable (${e.message}).`, unavailable: true };
   }
   if (!text) return empty;
   try {
     const data = JSON.parse(text);
-    const saved = {};
+    const saved = Object.create(null);
     for (const [key, value] of Object.entries(data.saved || {})) {
       const d = normalizeDraft(value);
       if (d) saved[key] = d;
@@ -341,13 +354,62 @@ export function writeStore(storage, store) {
   }
 }
 
+/** The saved programs from a readStore() result, or a copy of `known` when it failed. */
+function savedOrKnown(read, known) {
+  return read.error ? Object.assign(Object.create(null), known) : read.saved;
+}
+
+/** The saved programs as stored right now, or a copy of this page's last known list. */
+export function currentSaved(storage, known) {
+  return savedOrKnown(readStore(storage), known);
+}
+
+/**
+ * Writes `draft` with the saved programs as stored right now after
+ * `change(saved)` edits them. Unreadable stored text is replaced, starting
+ * from `known` (this page's last known list). When storage refuses the read,
+ * nothing is changed or written. Returns {saved, error}.
+ */
+export function commitStore(storage, draft, known, change = () => {}) {
+  const read = readStore(storage);
+  if (read.unavailable) return { saved: known, error: read.error };
+  const saved = savedOrKnown(read, known);
+  change(saved);
+  return { saved, error: writeStore(storage, { draft, saved }) };
+}
+
+/**
+ * How the page opens on its first readStore() result: the status to show and
+ * whether to write the draft now. A refused read writes nothing, so the stored
+ * draft is still there for a reload; the first later edit replaces it.
+ */
+export function startupLoad(read) {
+  if (read.unavailable) return { message: `${read.error} Reload to try again.`, persist: false, storageError: true };
+  return { message: read.error || "Edit values below; the diagram updates as you type.", persist: true, storageError: false };
+}
+
+/**
+ * `draft` with what was typed into the Name, Volume and Lid fields before this
+ * module ran (the page shows them first), stored as the input handler stores
+ * a typed value. `fields` maps those keys to their inputs; one still at its
+ * default value was not typed in. These inputs have autocomplete off, so a
+ * browser does not restore old values into them on reload or Back.
+ */
+export function withEarlyEdits(draft, fields) {
+  let next = draft;
+  for (const [key, field] of Object.entries(fields)) if (field.value !== field.defaultValue) next = { ...next, [key]: field.value };
+  return next;
+}
+
 // ---------------------------------------------------------------- layout
 
+const LIGHT_BLUE = "#a9bef7";
+
 export const COLORS = {
-  screen: "#8eaaf2",
+  screen: LIGHT_BLUE,
   header: ["#1232c8", "#2f5cf0"],
   headerLabel: "#d0dcff",
-  field: "#a9bef7",
+  field: LIGHT_BLUE,
   fieldBorder: "#eef2ff",
   fieldText: "#0d1b66",
   band: "#c3cdf6",
@@ -361,7 +423,7 @@ export const COLORS = {
   endText: "#cfe0ff",
   select: "#000080",
   selectText: "#ffffff",
-  footer: "#8eaaf2",
+  footer: LIGHT_BLUE,
 };
 
 const G = {
@@ -441,6 +503,7 @@ export function layout(program) {
   const footerLines = [...loopsOf(program).map(describeLoop), describeTime(program)];
   const footerY = plotBottom + 8;
   const height = footerY + footerLines.length * G.lineH + 10;
+  if (steps.length === 0) x = width - G.pad - G.endW;
 
   return {
     width,
@@ -673,28 +736,47 @@ export function createCycler(root = document, { storage = localStorage, devicePi
   let selected = -1;
   let current = { program: null, errors: [], layout: null };
 
-  const setStatus = (text) => { ui.status.textContent = text; };
+  // True while the status line reports a storage failure, so the next good
+  // write can say storage works again without wiping any other message.
+  let storageTrouble = false;
+  const setStatus = (text, { storageError = false } = {}) => {
+    ui.status.textContent = text;
+    storageTrouble = storageError;
+  };
 
+  /** Stores the draft; returns false after showing why the write was refused. */
   function persistDraft() {
-    const error = writeStore(storage, { draft, saved: store.saved });
-    if (error) setStatus(error);
+    const { saved, error } = commitStore(storage, draft, store.saved);
+    if (error) {
+      setStatus(error, { storageError: true });
+      return false;
+    }
+    if (!storageTrouble) return true;
+    store.saved = saved;
+    refreshOpenList(ui.open.value);
+    setStatus("Local storage is working again.");
+    return true;
   }
 
-  function group(label, options) {
+  /** Applies `change` to the stored saved programs; returns an error message or null. */
+  function commitSaved(change) {
+    const { saved, error } = commitStore(storage, draft, store.saved, change);
+    if (!error) store.saved = saved;
+    return error;
+  }
+
+  function group({ label, options }) {
     const g = root.createElement("optgroup");
     g.label = label;
-    g.append(...options);
+    g.append(...(options.length ? options.map(([text, value]) => new Option(text, value)) : [new Option("None yet", "")]));
     return g;
   }
 
   /** Rebuilds the Open menu; `value` is an openValue() to keep selected. */
   function refreshOpenList(value = "") {
-    const names = Object.keys(store.saved).sort((a, b) => a.localeCompare(b));
-    ui.open.replaceChildren(
-      new Option("Open…", ""),
-      group("Templates", TEMPLATES.map((t) => new Option(t.label, openValue("template", t.id)))),
-      group("Saved on this device", names.length ? names.map((n) => new Option(n, openValue("saved", n))) : [new Option("None yet", "", false, false)]),
-    );
+    const menu = openMenu(store.saved);
+    ui.open.labels[0].textContent = menu.label;
+    ui.open.replaceChildren(new Option("Open…", ""), ...menu.groups.map(group));
     for (const opt of ui.open.querySelectorAll('optgroup option[value=""]')) opt.disabled = true;
     ui.open.value = resolveOpen(value, store.saved) ? value : "";
     ui.remove.disabled = !ui.open.value.startsWith("saved:");
@@ -841,7 +923,8 @@ export function createCycler(root = document, { storage = localStorage, devicePi
     draw(ctx, lay, { selected });
   }
 
-  function loadDraft(next, message) {
+  /** Shows `next`; `persist: false` leaves the stored draft alone. */
+  function loadDraft(next, message, { persist = true, storageError = false } = {}) {
     draft = next;
     selected = -1;
     ui.name.value = draft.name;
@@ -849,8 +932,9 @@ export function createCycler(root = document, { storage = localStorage, devicePi
     ui.lid.value = draft.lid;
     renderSteps();
     update();
-    persistDraft();
-    if (message) setStatus(message);
+    // A refused write's error outranks the caller's message, and keeps recovery reportable.
+    const stored = !persist || persistDraft();
+    if (message && stored) setStatus(message, { storageError });
   }
 
   function edit(next, { rerender = false, focusPath = "" } = {}) {
@@ -921,6 +1005,9 @@ export function createCycler(root = document, { storage = localStorage, devicePi
     } else {
       selected = -1;
       edit(removeStep(draft, i), { rerender: true });
+      // Keep focus in the list: the step now at this place, else the last, else Add.
+      const at = Math.min(i, draft.steps.length - 1);
+      (at < 0 ? ui.addHold : ui.steps.querySelector(`button[data-action="remove"][data-index="${at}"]`)).focus();
       setStatus(`Removed step ${i + 1}.`);
     }
   });
@@ -963,11 +1050,15 @@ export function createCycler(root = document, { storage = localStorage, devicePi
   ui.save.addEventListener("click", () => {
     const key = draft.name.trim();
     if (!key) return setStatus("Enter a name before saving.");
-    const existed = Boolean(store.saved[key]);
-    store.saved[key] = draft;
-    const error = writeStore(storage, { draft, saved: store.saved });
-    if (error) return setStatus(error);
-    refreshOpenList(openValue("saved", key));
+    const value = openValue("saved", key);
+    const existed = Object.hasOwn(currentSaved(storage, store.saved), key);
+    // Replacing asks first unless this program was opened from, or last saved as, that entry.
+    if (existed && ui.open.value !== value && !root.defaultView.confirm(`Replace the saved program “${key}” on this device?`)) {
+      return setStatus(`Not saved. The saved program ${key} is unchanged.`);
+    }
+    const error = commitSaved((saved) => { saved[key] = draft; });
+    if (error) return setStatus(error, { storageError: true });
+    refreshOpenList(value);
     const invalid = current.errors.length ? " It still has problems to fix." : "";
     setStatus(`${existed ? "Replaced" : "Saved"} ${key} on this device.${invalid}`);
   });
@@ -977,11 +1068,18 @@ export function createCycler(root = document, { storage = localStorage, devicePi
     if (item?.kind !== "saved") return;
     const key = item.key;
     if (!root.defaultView.confirm(`Delete the saved program “${key}” from this device?`)) return;
-    delete store.saved[key];
-    const error = writeStore(storage, { draft, saved: store.saved });
-    if (error) return setStatus(error);
+    const error = commitSaved((saved) => { delete saved[key]; });
+    if (error) return setStatus(error, { storageError: true });
     refreshOpenList();
+    ui.open.focus();
     setStatus(`Deleted ${key}. The open draft is unchanged.`);
+  });
+
+  // Another page saved or deleted a program: refresh the list, keep this draft.
+  root.defaultView.addEventListener("storage", (e) => {
+    if (e.key !== STORAGE_KEY && e.key !== null) return;
+    store.saved = currentSaved(storage, store.saved);
+    refreshOpenList(ui.open.value);
   });
 
   ui.png.addEventListener("click", () => {
@@ -1005,7 +1103,8 @@ export function createCycler(root = document, { storage = localStorage, devicePi
 
   root.defaultView.addEventListener("resize", () => current.layout && paint());
   refreshOpenList();
-  loadDraft(draft, store.error || "Edit values below; the diagram updates as you type.");
+  const start = startupLoad(store);
+  loadDraft(withEarlyEdits(draft, { name: ui.name, volume: ui.volume, lid: ui.lid }), start.message, start);
   return { get draft() { return draft; }, get current() { return current; } };
 }
 

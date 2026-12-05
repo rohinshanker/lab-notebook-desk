@@ -3,7 +3,9 @@
 // Data contract (served from the site root):
 //   GET api/library            -> {"documents": [Document, ...], "index"?: [Header, ...]}
 //   GET api/document?id=<id>   -> Document (404 when unknown)
-//   Document = {id, title, kind, updated, saved, url, sections: [Section]}
+//   Document = {id, title, kind, updated, saved, url, sections: [Section],
+//               linkedFrom?: [{id, title, kind}]}
+//   `linkedFrom` lists the saved records whose links name this one, by title.
 //   Section = {title, lines: [string], blocks?: [Block]}
 //   `lines` is the flat text used for search, progress keys and the CLI.
 //   Optional `blocks` describe layout and cover `lines` in order:
@@ -20,6 +22,8 @@
 //   Header = Document metadata without sections. `documents` are the featured
 //   library entries; the optional `index` lists every record for title search.
 // A library entry without `sections` is a summary; its body is fetched on open.
+// Protocols list their links in both directions under "Linked Entries" in the
+// sidebar; the Save export leaves that panel out, like the library.
 //
 // Routes: #doc/<encoded id> shows a document, #files opens the Explorer page,
 // an empty hash shows the first library document.
@@ -39,42 +43,273 @@ export const EXPLORER_URL = "explorer.html";
 import { workspaceStorageKey } from "./workspace-storage.js";
 
 export const STORAGE_PREFIX = workspaceStorageKey("notebook-reader:");
+export const LINKED_COLLAPSED_KEY = `${STORAGE_PREFIX}linked-collapsed`;
 export const WALLPAPER_URL = "assets/wallpaper/background-2200.jpg";
 
 // ---------------------------------------------------------------- units
 
-// Exponents of ten relative to the group's base unit (L, g, mol, M).
+// Unit families. Exponents of ten are relative to the family's base unit.
+// The constants and functions from here to normalizeUnit also run inside
+// saved files, so each uses only the others.
 export const UNIT_GROUPS = [
-  { id: "volume", label: "Volume", units: [["nL", -9], ["µL", -6], ["mL", -3], ["L", 0]] },
-  { id: "mass", label: "Mass", units: [["ng", -9], ["µg", -6], ["mg", -3], ["g", 0], ["kg", 3]] },
-  { id: "amount", label: "Amount", units: [["nmol", -9], ["µmol", -6], ["mmol", -3], ["mol", 0]] },
-  { id: "concentration", label: "Molarity", units: [["nM", -9], ["µM", -6], ["mM", -3], ["M", 0]] },
+  { id: "volume", name: "Liter", symbol: "L", units: [["nL", -9], ["µL", -6], ["mL", -3], ["L", 0]] },
+  { id: "mass", name: "Gram", symbol: "g", units: [["ng", -9], ["µg", -6], ["mg", -3], ["g", 0], ["kg", 3]] },
+  { id: "amount", name: "Mole", symbol: "mol", units: [["nmol", -9], ["µmol", -6], ["mmol", -3], ["mol", 0]] },
+  { id: "concentration", name: "Molar", symbol: "M", units: [["nM", -9], ["µM", -6], ["mM", -3], ["M", 0]] },
 ];
 
-/** Returns {group, exponent} for a canonical unit symbol, or null. */
+export const PREFIX_NAMES = { "-9": "nano", "-6": "micro", "-3": "milli", 0: "no prefix", 3: "kilo" };
+
+/** Returns {group, exponent, prefix} for a canonical unit symbol, or null. */
 export function unitInfo(unit) {
   for (const group of UNIT_GROUPS) {
     for (const [symbol, exponent] of group.units) {
-      if (symbol === unit) return { group: group.id, exponent };
+      if (symbol === unit) return { group: group.id, exponent, prefix: symbol.slice(0, symbol.length - group.symbol.length) };
     }
   }
   return null;
 }
 
-/** Converts value between units of one group; null when invalid or incompatible. */
-export function convert(value, from, to) {
-  const a = unitInfo(from);
-  const b = unitInfo(to);
-  const n = typeof value === "number" ? value : Number.parseFloat(String(value).replace(/,/g, ""));
-  if (!a || !b || a.group !== b.group || !Number.isFinite(n)) return null;
-  const shift = a.exponent - b.exponent;
-  return shift >= 0 ? n * 10 ** shift : n / 10 ** -shift;
+/** Menu label for a family: "Liter (L)". */
+export function familyLabel(group) {
+  return `${group.name} (${group.symbol})`;
 }
 
-/** Formats a converted value with up to 10 significant digits. */
-export function formatNumber(n) {
-  if (typeof n !== "number" || !Number.isFinite(n)) return "";
-  return String(Number(n.toPrecision(10)));
+/** Menu label for a unit's scale: "milli (m)", or "no prefix (L)" for the base unit. */
+export function scaleLabel(unit) {
+  const info = unitInfo(unit);
+  return info ? `${PREFIX_NAMES[info.exponent]} (${info.prefix || unit})` : unit;
+}
+
+// Exact arithmetic. A number is {n, d, e}: the fraction n/d of BigInts
+// (d > 0) times 10^e. Typed decimals are exact (d = 1n), products, the one
+// quotient and differences stay exact, and a shown number is rounded once to
+// SIGNIFICANT_DIGITS digits, ties away from zero.
+
+/** Digits kept in every shown number. */
+export const SIGNIFICANT_DIGITS = 12;
+
+/** The calculator's range: every typed and shown number is 0 or has a size from 10⁻¹⁵ to 10¹⁵. */
+export const RANGE_EXPONENT = 15;
+
+/** Longest entry read, in characters; "1,000,000,000,000,000" is 21. Longer text is refused, never cut. */
+export const MAX_ENTRY_LENGTH = 40;
+
+/** 10^k as a BigInt, for an integer k >= 0. */
+export function pow10(k) {
+  return 10n ** BigInt(k);
+}
+
+/**
+ * Reads a typed or pasted number exactly as {n, d: 1n, e} without trailing
+ * zeros in n. Accepts a sign, comma thousands groups ("1,000.5"), a leading or
+ * trailing point and an exponent ("1e-3"); null for anything else, including
+ * a decimal comma ("1,5") and an exponent too long to hold as a number.
+ */
+export function parseDecimal(value) {
+  const match = /^([+-]?)(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(String(value ?? "").trim());
+  if (!match || !/\d/.test(match[2] + (match[3] ?? ""))) return null;
+  const [, sign, whole, fraction = "", exponent = "0"] = match;
+  const digits = whole.replace(/,/g, "") + fraction;
+  let end = digits.length; // A loop: a /0+$/ search is quadratic on long runs of zeros.
+  while (end > 0 && digits[end - 1] === "0") end -= 1;
+  const e = Number(exponent) - fraction.length + digits.length - end;
+  if (!Number.isFinite(e)) return null;
+  const kept = digits.slice(0, end);
+  if (!/[1-9]/.test(kept)) return { n: 0n, d: 1n, e: 0 };
+  const n = BigInt(kept);
+  return { n: sign === "-" ? -n : n, d: 1n, e };
+}
+
+/** Explains a decimal comma ("1,5"), which parseDecimal refuses; null for anything else. */
+export function decimalCommaHint(value) {
+  const text = String(value ?? "").trim();
+  return parseDecimal(text) === null && /^[+-]?\d*,\d+$/.test(text) ? `Use a point for decimals: ${text.replace(",", ".")}` : null;
+}
+
+/** Superscript digits for a power of ten: -9 -> "⁻⁹". */
+export function superscript(exponent) {
+  return String(exponent).replace(/-|\d/g, (c) => (c === "-" ? "⁻" : "⁰¹²³⁴⁵⁶⁷⁸⁹"[c]));
+}
+
+/** The power of ten of a decimal's leading digit (d = 1n): 0.05 -> -2; -Infinity for zero. */
+export function orderOf({ n, e }) {
+  return n === 0n ? -Infinity : String(n < 0n ? -n : n).length - 1 + e;
+}
+
+/** "above" or "below" when a decimal (d = 1n, no trailing zeros) is outside the range, else null. */
+export function rangeSide(decimal) {
+  if (decimal.n === 0n) return null;
+  const order = orderOf(decimal);
+  if (order < -RANGE_EXPONENT) return "below";
+  return order > RANGE_EXPONENT || (order === RANGE_EXPONENT && decimal.n !== 1n && decimal.n !== -1n) ? "above" : null;
+}
+
+/**
+ * Reads a calculator field: {amount} for a number in range, {problem} with a
+ * message for the field, or {} when it is blank.
+ */
+export function readAmount(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return {};
+  if (text.length > MAX_ENTRY_LENGTH) return { problem: `Too long: use at most ${MAX_ENTRY_LENGTH} characters` };
+  const amount = parseDecimal(text);
+  if (!amount) return { problem: decimalCommaHint(text) ?? "Enter a number like 2.5 or 1e-3" };
+  const side = rangeSide(amount);
+  if (side === "above") return { problem: `Too large: use at most 10${superscript(RANGE_EXPONENT)}` };
+  if (side === "below") return { problem: `Too small: use at least 10${superscript(-RANGE_EXPONENT)}` };
+  return { amount };
+}
+
+/** Exact product. */
+export function times(a, b) {
+  return { n: a.n * b.n, d: a.d * b.d, e: a.e + b.e };
+}
+
+/** Exact quotient; `b` must not be zero. */
+export function dividedBy(a, b) {
+  const sign = b.n < 0n ? -1n : 1n;
+  return { n: a.n * b.d * sign, d: a.d * b.n * sign, e: a.e - b.e };
+}
+
+/** Exact difference. */
+export function minus(a, b) {
+  const e = Math.min(a.e, b.e);
+  return { n: a.n * pow10(a.e - e) * b.d - b.n * pow10(b.e - e) * a.d, d: a.d * b.d, e };
+}
+
+/**
+ * Rounds an exact number to SIGNIFICANT_DIGITS significant digits, ties away
+ * from zero, as a decimal {n, d: 1n, e} without trailing zeros.
+ */
+export function roundSignificant({ n, d, e }) {
+  if (n === 0n) return { n: 0n, d: 1n, e: 0 };
+  const size = n < 0n ? -n : n;
+  const scaled = (k) => (k >= 0 ? [size * pow10(k), d] : [size, d * pow10(-k)]);
+  // For this s, size × 10^s ÷ d lies between 10^11 and 10^13, so at most one
+  // step leaves an integer quotient of exactly SIGNIFICANT_DIGITS digits.
+  let s = SIGNIFICANT_DIGITS - String(size).length + String(d).length;
+  let [top, bottom] = scaled(s);
+  if (top / bottom >= pow10(SIGNIFICANT_DIGITS)) [top, bottom] = scaled(--s);
+  let q = top / bottom;
+  if (2n * (top % bottom) >= bottom) q += 1n;
+  const digits = String(q);
+  const kept = digits.replace(/0+$/, "");
+  return { n: n < 0n ? -BigInt(kept) : BigInt(kept), d: 1n, e: e - s + digits.length - kept.length };
+}
+
+/**
+ * Shows an exact number rounded to 12 significant digits. From a millionth up
+ * to below a trillion it reads with comma thousands groups ("2,500,000",
+ * "0.000025"); otherwise as "2.5 × 10⁻⁷".
+ */
+export function formatNumber(number) {
+  const rounded = roundSignificant(number);
+  if (rounded.n === 0n) return "0";
+  const sign = rounded.n < 0n ? "-" : "";
+  const digits = String(rounded.n < 0n ? -rounded.n : rounded.n);
+  const order = orderOf(rounded);
+  if (order >= 12 || order < -6) return `${sign}${digits[0]}${digits.length > 1 ? `.${digits.slice(1)}` : ""} × 10${superscript(order)}`;
+  const point = digits.length + rounded.e; // digits before the decimal point
+  const whole = point <= 0 ? "0" : digits.slice(0, point).padEnd(point, "0");
+  const fraction = point >= digits.length ? "" : point <= 0 ? "0".repeat(-point) + digits : digits.slice(point);
+  return sign + whole.replace(/\B(?=(\d{3})+$)/g, ",") + (fraction ? `.${fraction}` : "");
+}
+
+/** An exact amount re-expressed between units of one group; null when the units differ in kind. */
+export function convert(amount, from, to) {
+  const a = unitInfo(from);
+  const b = unitInfo(to);
+  return a && b && a.group === b.group ? { ...amount, e: amount.e + a.exponent - b.exponent } : null;
+}
+
+/**
+ * The Convert answer for a typed value: {problem} in words, or {result,
+ * formula} with the arithmetic and the relation between the units (one line
+ * for the same unit). A power-of-ten shift moves the rounded digits
+ * unchanged, so each "=" holds for the digits shown.
+ */
+export function conversion(value, from, to) {
+  const { amount } = readAmount(value);
+  const exact = amount && convert(amount, from, to);
+  if (!exact) return { problem: "Enter a number" };
+  const shown = roundSignificant(exact);
+  const side = rangeSide(shown);
+  if (side === "above") return { problem: `More than 10${superscript(RANGE_EXPONENT)} ${to}. Choose a larger unit.` };
+  if (side === "below") return { problem: `Less than 10${superscript(-RANGE_EXPONENT)} ${to}. Choose a smaller unit.` };
+  const result = `${formatNumber(shown)} ${to}`;
+  const shift = unitInfo(from).exponent - unitInfo(to).exponent;
+  if (shift === 0) return { result, formula: ["Same unit, nothing to convert."] };
+  const size = Math.abs(shift);
+  const factor = size <= 6 ? formatNumber({ n: 1n, d: 1n, e: size }) : `10${superscript(size)}`;
+  const [larger, smaller] = shift > 0 ? [from, to] : [to, from];
+  return {
+    result,
+    formula: [`${formatNumber(amount)} ${from} ${shift > 0 ? "×" : "÷"} ${factor} = ${result}`, `1 ${larger} = ${factor} ${smaller}`],
+  };
+}
+
+/** Re-expresses an amount in the largest unit of its family that keeps it at 1 or above once rounded, else the smallest. */
+export function readableUnit(amount, unit) {
+  const units = UNIT_GROUPS.find((g) => g.id === unitInfo(unit).group).units.map(([symbol]) => symbol);
+  const order = orderOf(roundSignificant(amount));
+  const fit = [...units].reverse().find((u) => order + unitInfo(unit).exponent - unitInfo(u).exponent >= 0) ?? units[0];
+  return { value: convert(amount, unit, fit), unit: fit };
+}
+
+/**
+ * The message for each dilution field (stock, final, total), or null:
+ * readAmount's, else one for a value not above zero, else one for a final
+ * strength above the stock strength.
+ */
+export function dilutionFieldProblems(stock, final, total) {
+  const read = [stock, final, total].map(readAmount);
+  const problems = read.map(({ amount, problem }) => problem ?? (amount && amount.n <= 0n ? "Use a number above zero" : null));
+  const [s, f] = read.map(({ amount }) => amount);
+  if (!problems[0] && !problems[1] && s && f && minus(s, f).n < 0n) problems[1] = "Use at most the stock strength";
+  return problems;
+}
+
+/**
+ * Volume of an N× stock that makes `total` at `final` strength, as display
+ * text: {problem} when an input or the answer is unusable, else {result,
+ * detail, formula}. The stock volume is total × final ÷ stock and the diluent
+ * total × (stock − final) ÷ stock, each exact before its one rounding. A
+ * formula line says "=" only when its shown numbers give its shown answer
+ * after rounding, else "≈".
+ */
+export function stockDilution(stock, final, total, unit) {
+  const [s, f, t] = [stock, final, total].map((value) => readAmount(value).amount);
+  if (![s, f, t].every((amount) => amount && amount.n > 0n) || unitInfo(unit)?.group !== "volume") {
+    return { problem: "Enter a stock strength, a final strength and a total volume above zero." };
+  }
+  const spare = minus(s, f);
+  if (spare.n < 0n) {
+    return { problem: `A ${formatNumber(s)}× stock cannot make a ${formatNumber(f)}× solution. The final strength must be at most the stock strength.` };
+  }
+  const [S, F, T] = [s, f, t].map(roundSignificant);
+  const part = roundSignificant(dividedBy(times(t, f), s));
+  const diluent = roundSignificant(dividedBy(times(t, spare), s));
+  // Both are at most the total, which is in range, so only "below" can happen.
+  for (const [what, amount] of [["stock volume", part], ["diluent volume", diluent]]) {
+    if (rangeSide(amount)) return { problem: `The ${what} would be less than 10${superscript(-RANGE_EXPONENT)} ${unit}, outside the calculator's range.` };
+  }
+  const same = (a, b) => a.n === b.n && a.e === b.e;
+  const equals = (exact, shown) => (same(roundSignificant(exact), shown) ? "=" : "≈");
+  const show = (amount, u) => `${formatNumber(amount)} ${u}`;
+  // "÷ 1 × 10¹⁵" would divide by 1 only, so a strength in powers of ten gets parentheses.
+  const operand = (amount) => (formatNumber(amount).includes("×") ? `(${formatNumber(amount)})` : formatNumber(amount));
+  const best = readableUnit(part, unit);
+  const stockText = show(best.value, best.unit);
+  return {
+    result: `= ${stockText} of ${formatNumber(S)}× stock`,
+    detail: `plus ${show(diluent, unit)} diluent, for ${show(T, unit)} at ${formatNumber(F)}×`,
+    formula: [
+      "stock volume = total volume × final ÷ stock",
+      `${show(T, unit)} × ${operand(F)} ÷ ${operand(S)} ${equals(dividedBy(times(T, F), S), part)} ${show(part, unit)}${best.unit === unit ? "" : ` = ${stockText}`}`,
+      `diluent = ${show(T, unit)} − ${show(part, unit)} ${equals(minus(T, part), diluent)} ${show(diluent, unit)}`,
+    ],
+  };
 }
 
 /** Picks a useful default target: the next larger unit, else the next smaller. */
@@ -204,6 +439,13 @@ export function normalizeBlocks(raw, lines) {
   return blocks;
 }
 
+/** Keeps well-formed {id, title, kind} sources of incoming links. */
+function normalizeLinkedFrom(raw) {
+  return (Array.isArray(raw) ? raw : [])
+    .filter((source) => RECORD_ID.test(source?.id))
+    .map((source) => ({ id: source.id, title: asString(source.title) || source.id, kind: asString(source.kind) }));
+}
+
 /** Validates one document; returns null when it has no usable id. */
 export function normalizeDocument(raw) {
   if (!raw || typeof raw.id !== "string" || raw.id === "") return null;
@@ -222,6 +464,7 @@ export function normalizeDocument(raw) {
     saved: asString(raw.saved),
     url: asString(raw.url),
     sections,
+    linkedFrom: normalizeLinkedFrom(raw.linkedFrom),
   };
 }
 
@@ -334,28 +577,27 @@ export function layoutSection(section, si) {
   return items;
 }
 
-/** Case-insensitive search over titles, section titles and lines. */
+/**
+ * Case-insensitive search. Every title match comes first and is never cut;
+ * section-title and line matches follow, at most `limit` of them. Returns
+ * {results, capped}; `capped` means more text matches exist than returned.
+ */
 export function searchDocuments(docs, query, limit = 50) {
   const q = query.trim().toLowerCase();
-  if (q.length < 2) return [];
-  const results = [];
+  if (q.length < 2) return { results: [], capped: false };
+  const hit = (doc, sectionIndex, lineIndex, text) => ({ docId: doc.id, docTitle: doc.title, docKind: doc.kind, sectionIndex, lineIndex, text });
+  const titles = docs.filter((doc) => doc.title.toLowerCase().includes(q)).map((doc) => hit(doc, -1, -1, doc.title));
+  const texts = [];
   for (const doc of docs) {
-    if (doc.title.toLowerCase().includes(q)) {
-      results.push({ docId: doc.id, docTitle: doc.title, docKind: doc.kind, sectionIndex: -1, lineIndex: -1, text: doc.title });
-    }
-    (doc.sections || []).forEach((section, si) => {
-      if (section.title.toLowerCase().includes(q)) {
-        results.push({ docId: doc.id, docTitle: doc.title, docKind: doc.kind, sectionIndex: si, lineIndex: -1, text: section.title });
+    for (const [si, section] of (doc.sections || []).entries()) {
+      if (section.title.toLowerCase().includes(q)) texts.push(hit(doc, si, -1, section.title));
+      for (const [li, line] of section.lines.entries()) {
+        if (line.toLowerCase().includes(q)) texts.push(hit(doc, si, li, snippet(line, q)));
       }
-      section.lines.forEach((line, li) => {
-        if (line.toLowerCase().includes(q)) {
-          results.push({ docId: doc.id, docTitle: doc.title, docKind: doc.kind, sectionIndex: si, lineIndex: li, text: snippet(line, q) });
-        }
-      });
-    });
-    if (results.length >= limit) break;
+      if (texts.length > limit) return { results: [...titles, ...texts.slice(0, limit)], capped: true };
+    }
   }
-  return results.slice(0, limit);
+  return { results: [...titles, ...texts], capped: false };
 }
 
 function snippet(line, q, radius = 70) {
@@ -363,6 +605,80 @@ function snippet(line, q, radius = 70) {
   const start = Math.max(0, at - radius);
   const end = Math.min(line.length, at + q.length + radius);
   return `${start > 0 ? "…" : ""}${line.slice(start, end)}${end < line.length ? "…" : ""}`;
+}
+
+// ------------------------------------------------------- linked entries
+
+/**
+ * Saved record headers by id once the library has loaded (`libraryState` is
+ * "loaded"), else null. While the library is "pending" or has "failed" no
+ * record can be ruled out, so callers treat every record link as saved.
+ */
+export function savedRecords(libraryState, headers) {
+  return libraryState === "loaded" ? new Map(headers.map((header) => [header.id, header])) : null;
+}
+
+/** Document kinds whose sidebar shows Linked Entries. */
+export const LINKED_KINDS = new Set(["Protocol"]);
+const KIND_BY_PREFIX = { prt: "Protocol", etr: "Note", seq: "Sequence" };
+
+/**
+ * Lists, once each, the records and Benchling pages a document links to and
+ * the saved records that link to it. `saved` comes from savedRecords; null
+ * (library pending or failed) counts every record link as saved. Saved entries
+ * come first, then the rest, each by title.
+ * Entry = {key, id, url, title, kind, saved, direction: "from" | "to" | "both"}.
+ */
+export function linkedEntries(doc, saved) {
+  const entries = new Map();
+  const add = (entry, direction) => {
+    const old = entries.get(entry.key);
+    if (!old) entries.set(entry.key, { ...entry, direction });
+    // Incoming entries are added last and carry the saved record's own title.
+    else if (old.direction !== direction) Object.assign(old, { title: entry.title, kind: entry.kind, saved: true, direction: "both" });
+  };
+  for (const section of doc.sections || []) {
+    let li = 0;
+    for (const block of section.blocks) {
+      for (const link of block.type === "text" ? block.links : []) {
+        if (link.record === doc.id) continue;
+        const header = link.record ? saved?.get(link.record) : null;
+        const text = section.lines[li].slice(link.start, link.end).trim();
+        add({
+          key: link.record || link.url,
+          id: link.record,
+          url: link.url,
+          title: header?.title || text || link.url,
+          kind: header?.kind || KIND_BY_PREFIX[link.record?.slice(0, 3)] || "Benchling page",
+          saved: Boolean(link.record) && (saved === null || Boolean(header)),
+        }, "from");
+      }
+      li += block.lineCount;
+    }
+  }
+  for (const source of doc.linkedFrom || []) add({ key: source.id, id: source.id, url: null, title: source.title, kind: source.kind, saved: true }, "to");
+  const byTitle = (a, b) => a.title.localeCompare(b.title, "en", { sensitivity: "base" }) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+  return [...entries.values()].sort((a, b) => b.saved - a.saved || byTitle(a, b));
+}
+
+/** Reads whether Linked Entries is collapsed on this device; unavailable storage reads as expanded. */
+export function readLinkedCollapsed(storage) {
+  try {
+    return storage.getItem(LINKED_COLLAPSED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+/** Remembers the Linked Entries state; returns false when storage is unavailable. */
+export function writeLinkedCollapsed(storage, collapsed) {
+  try {
+    if (collapsed) storage.setItem(LINKED_COLLAPSED_KEY, "true");
+    else storage.removeItem(LINKED_COLLAPSED_KEY);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** "Updated <time> · Saved <date>" for whichever fields are present. */
@@ -429,57 +745,185 @@ th{background:#efefef}.bold{font-weight:700}td.mark{min-width:0;padding:3px 4px;
 .mono .text{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 fieldset{margin:6px;border:1px solid #808080;font:12px Arial,sans-serif}
 fieldset input,fieldset select,fieldset button{font:inherit;min-height:28px}
+[hidden]{display:none!important}.calculator{max-width:420px}
+.calc-tabs{display:flex;gap:2px;margin-bottom:-1px}.calc-tab{position:relative;padding:0 10px;border:1px solid #808080;background:#dfdfdf}
+.calc-tab[aria-selected="true"]{background:#fff;border-bottom-color:#fff;font-weight:700}.calc-panel{padding:8px;border:1px solid #808080;background:#fff}
+.calc-grid,.stock-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:6px}
+.calc-grid{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}#unit-swap{align-self:end}.stock-grid .wide{grid-column:1/-1}
+.calc-panel label{display:flex;flex-direction:column;gap:3px;min-width:0}.calc-panel input,.calc-panel select{width:100%}
+.pair{display:flex;align-items:center;gap:4px}.pair input{flex:1 1 auto;min-width:0}.pair .pick{flex:0 0 76px}.times{flex:none;font-weight:700}
+.pick{position:relative;display:block;min-width:0}.pick option{color:#222}
+.pick select{-webkit-appearance:none;appearance:none;padding:3px 20px 3px 6px;border:1px solid #767676;border-radius:2px;color:transparent;background:linear-gradient(45deg,transparent 50%,#000 50%) right 10px top 50%/4px 4px no-repeat,linear-gradient(135deg,#000 50%,transparent 50%) right 6px top 50%/4px 4px no-repeat,#fff}
+.pick-face{position:absolute;top:50%;left:6px;max-width:calc(100% - 28px);overflow:hidden;transform:translateY(-50%);white-space:nowrap;pointer-events:none}
+.calc-answer{margin-top:8px}.calc-answer p{margin:0}.calc-result{font-size:15px;font-weight:700}.calc-answer .calc-detail{margin-top:2px;font-size:13px}
+.calc-answer .calc-formula{margin-top:6px;padding-top:5px;border-top:1px solid #c0c0c0;color:#333;font-size:12px;line-height:1.45}
+.calc-formula:empty{display:none}.calc-problem,.calc-hint{color:#a00000;font-size:13px}
+@media (forced-colors:active){.pair .pick{flex:none}.pick select{-webkit-appearance:auto;appearance:auto;background:Field;color:FieldText}.pick-face{display:none}}
 output{font-weight:700}
 @media (max-width:600px){.window{margin:6px}.page{padding:12px 14px}}
 @media print{body{background:#fff}.window{box-shadow:none;margin:0}fieldset{display:none}}
 `;
 
-function offlineConverterScript() {
-  const parts = [
-    `const UNIT_GROUPS = ${JSON.stringify(UNIT_GROUPS)};`,
-    unitInfo.toString(),
-    convert.toString(),
-    formatNumber.toString(),
-    `(${bindOfflineConverter.toString()})(document);`,
+// ------------------------------------------------------------ calculator
+
+/** The Unit Calculator's tabs and panels; the reader window and saved files share it. */
+export const CALCULATOR_HTML = `<div class="calc-tabs" role="tablist" aria-label="Calculator mode">
+<button type="button" class="calc-tab" role="tab" id="calc-tab-convert" aria-controls="calc-convert" aria-selected="true">Convert</button>
+<button type="button" class="calc-tab" role="tab" id="calc-tab-stock" aria-controls="calc-stock" aria-selected="false" tabindex="-1">Stock dilution</button>
+</div>
+<div class="calc-panel" role="tabpanel" id="calc-convert" aria-labelledby="calc-tab-convert">
+<div class="calc-grid">
+<label>Unit family<span class="pick"><select id="unit-family"></select><span class="pick-face" aria-hidden="true"></span></span></label>
+<span></span>
+<label>Value<input id="unit-value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="500" aria-describedby="unit-value-hint"><span class="calc-hint" id="unit-value-hint" aria-hidden="true" hidden></span></label>
+<label>From<span class="pick"><select id="unit-from"></select><span class="pick-face" aria-hidden="true"></span></span></label>
+<button type="button" id="unit-swap" aria-label="Swap units">⇄</button>
+<label>To<span class="pick"><select id="unit-to"></select><span class="pick-face" aria-hidden="true"></span></span></label>
+</div>
+<div class="field calc-answer">
+<p class="calc-result">= <output id="unit-result" for="unit-value unit-family unit-from unit-to" aria-live="polite"></output></p>
+<p class="calc-formula" id="unit-formula"></p>
+</div>
+</div>
+<div class="calc-panel" role="tabpanel" id="calc-stock" aria-labelledby="calc-tab-stock" hidden>
+<div class="stock-grid">
+<label>Stock strength<span class="pair"><input id="stock-strength" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="50" aria-describedby="stock-strength-hint"><span class="times" aria-hidden="true">×</span></span><span class="calc-hint" id="stock-strength-hint" aria-hidden="true" hidden></span></label>
+<label>Final strength<span class="pair"><input id="final-strength" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="1" aria-describedby="final-strength-hint"><span class="times" aria-hidden="true">×</span></span><span class="calc-hint" id="final-strength-hint" aria-hidden="true" hidden></span></label>
+<label class="wide">Total volume<span class="pair"><input id="total-volume" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="500" aria-describedby="total-volume-hint"><span class="pick"><select id="total-unit" aria-label="Total volume unit"></select><span class="pick-face" aria-hidden="true"></span></span></span><span class="calc-hint" id="total-volume-hint" aria-hidden="true" hidden></span></label>
+</div>
+<div class="field calc-answer" id="stock-output" aria-live="polite"></div>
+</div>`;
+
+/** Script for saved files: the unit helpers and bindCalculator, scoped so nothing leaks. */
+function calculatorScript() {
+  const helpers = [
+    unitInfo, familyLabel, scaleLabel, pow10, parseDecimal, decimalCommaHint, superscript, orderOf, rangeSide, readAmount,
+    times, dividedBy, minus, roundSignificant, formatNumber, convert, conversion, readableUnit, dilutionFieldProblems,
+    stockDilution, defaultTargetUnit,
   ];
-  return parts.join("\n").replace(/<\/script/gi, "<\\/script");
+  return [
+    "(() => {",
+    `const UNIT_GROUPS = ${JSON.stringify(UNIT_GROUPS)};`,
+    `const PREFIX_NAMES = ${JSON.stringify(PREFIX_NAMES)};`,
+    `const SIGNIFICANT_DIGITS = ${SIGNIFICANT_DIGITS};`,
+    `const RANGE_EXPONENT = ${RANGE_EXPONENT};`,
+    `const MAX_ENTRY_LENGTH = ${MAX_ENTRY_LENGTH};`,
+    ...helpers.map(String),
+    `(${bindCalculator})(document);`,
+    "})();",
+  ].join("\n").replace(/<\/script/gi, "<\\/script");
 }
 
-// Runs inside the exported file; uses only the helpers serialized beside it.
-function bindOfflineConverter(doc) {
-  const value = doc.getElementById("cv");
-  const from = doc.getElementById("cf");
-  const to = doc.getElementById("ct");
-  const out = doc.getElementById("co");
-  const fill = (select, units) => {
-    select.replaceChildren(...units.map(([symbol]) => new Option(symbol, symbol)));
+/**
+ * Wires CALCULATOR_HTML inside `doc`. It runs in the reader and inside saved
+ * files, so it uses only the unit helpers that calculatorScript serializes.
+ * Each picker is a native select whose closed face shows the short unit
+ * ("mL") over its transparent text, while its menu lists full names.
+ * `onTab` runs after the visible tab changes. Returns {prefill(amount, unit), focus()}.
+ */
+function bindCalculator(doc, { onTab } = {}) {
+  const $ = (id) => doc.getElementById(id);
+  const [family, value, from, to, totalUnit] = ["unit-family", "unit-value", "unit-from", "unit-to", "total-unit"].map($);
+  const tabs = [$("calc-tab-convert"), $("calc-tab-stock")];
+  const unitsOf = (id) => UNIT_GROUPS.find((g) => g.id === id).units;
+  const fill = (select, items) => select.replaceChildren(...items.map(([v, text]) => new Option(text, v)));
+  const para = (className, text) => Object.assign(doc.createElement("p"), { className, textContent: text });
+  const writeLines = (node, lines, boldFirst) => {
+    node.replaceChildren();
+    lines.forEach((text, i) => {
+      if (i) node.append(doc.createElement("br"));
+      node.append(boldFirst && !i ? Object.assign(doc.createElement("b"), { textContent: text }) : text);
+    });
   };
-  const groupOf = (unit) => UNIT_GROUPS.find((g) => g.units.some(([s]) => s === unit));
-  for (const g of UNIT_GROUPS) {
-    const og = doc.createElement("optgroup");
-    og.label = g.label;
-    og.append(...g.units.map(([symbol]) => new Option(symbol, symbol)));
-    from.append(og);
-  }
-  from.value = "µL";
-  const sync = () => {
-    const keep = to.value;
-    fill(to, groupOf(from.value).units);
-    if (unitInfo(keep) && unitInfo(keep).group === unitInfo(from.value).group) to.value = keep;
+  const setScales = (unit) => {
+    for (const select of [from, to]) fill(select, unitsOf(unitInfo(unit).group).map(([u]) => [u, scaleLabel(u)]));
+    from.value = unit;
+    to.value = defaultTargetUnit(unit);
+  };
+  const showTab = (tab, focus) => {
+    for (const t of tabs) {
+      t.setAttribute("aria-selected", String(t === tab));
+      t.tabIndex = t === tab ? 0 : -1;
+      $(t.getAttribute("aria-controls")).hidden = t !== tab;
+    }
+    if (focus) tab.focus();
+    onTab?.();
   };
   const update = () => {
-    const result = convert(value.value, from.value, to.value);
-    out.textContent = result === null ? "—" : `${formatNumber(result)} ${to.value}`;
+    const converted = conversion(value.value, from.value, to.value);
+    $("unit-result").textContent = converted.problem ?? converted.result;
+    writeLines($("unit-formula"), converted.formula ?? []);
+    const strengths = [$("stock-strength"), $("final-strength"), $("total-volume")];
+    const answer = stockDilution(...strengths.map((input) => input.value), totalUnit.value);
+    if (answer.problem) {
+      $("stock-output").replaceChildren(para("calc-problem", answer.problem));
+    } else {
+      const formula = para("calc-formula", "");
+      writeLines(formula, answer.formula, true);
+      $("stock-output").replaceChildren(para("calc-result", answer.result), para("calc-detail", answer.detail), formula);
+    }
+    // Every rejected entry gets its message beside the field and aria-invalid.
+    const problems = [readAmount(value.value).problem, ...dilutionFieldProblems(...strengths.map((input) => input.value))];
+    [value, ...strengths].forEach((input, i) => {
+      const hint = $(`${input.id}-hint`);
+      hint.textContent = problems[i] ?? "";
+      hint.hidden = !problems[i];
+      input.setAttribute("aria-invalid", String(Boolean(problems[i])));
+    });
+    family.nextElementSibling.textContent = UNIT_GROUPS.find((g) => g.id === family.value).symbol;
+    for (const select of [from, to, totalUnit]) select.nextElementSibling.textContent = select.value;
   };
-  sync();
-  to.value = "mL";
-  from.addEventListener("change", () => {
-    sync();
+
+  fill(family, UNIT_GROUPS.map((g) => [g.id, familyLabel(g)]));
+  fill(totalUnit, unitsOf("volume").map(([u]) => [u, scaleLabel(u)]));
+  family.value = "volume";
+  totalUnit.value = "mL";
+  setScales("mL");
+  family.addEventListener("input", () => {
+    setScales(unitsOf(family.value).find(([, exponent]) => exponent === -3)[0]);
     update();
   });
-  to.addEventListener("change", update);
-  value.addEventListener("input", update);
+  $("unit-swap").addEventListener("click", () => {
+    [from.value, to.value] = [to.value, from.value];
+    update();
+  });
+  for (const input of [value, from, to, $("stock-strength"), $("final-strength"), $("total-volume"), totalUnit]) {
+    input.addEventListener("input", update);
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => showTab(tab, false));
+    tab.addEventListener("keydown", (event) => {
+      const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      showTab(tabs[(next + tabs.length) % tabs.length], true);
+    });
+  });
   update();
+
+  return {
+    /** Prefills Convert from a document quantity; a volume also becomes the dilution total. */
+    prefill(amount, unit) {
+      const info = unitInfo(unit);
+      if (!info) return;
+      family.value = info.group;
+      setScales(unit);
+      value.value = String(amount);
+      if (info.group === "volume") {
+        $("total-volume").value = String(amount);
+        totalUnit.value = unit;
+      } else {
+        showTab(tabs[0], false);
+      }
+      update();
+    },
+    /** Focuses and selects the main field of the visible tab. */
+    focus() {
+      const field = tabs[0].getAttribute("aria-selected") === "true" ? value : $("total-volume");
+      field.focus();
+      field.select();
+    },
+  };
 }
 
 const OFFLINE_FALLBACK = "linear-gradient(180deg,#45699a 0%,#8ea9c6 58%,#6d8f58 70%,#557a42 100%)";
@@ -492,7 +936,7 @@ export function offlineBackground(wallpaperDataUrl) {
 
 /**
  * Builds a self-contained HTML file for offline reading, with a working
- * converter. `wallpaper` is an optional base64 image data URL.
+ * Unit Calculator. `wallpaper` is an optional base64 image data URL.
  */
 export function buildOfflineHtml(doc, checkedKeys = new Set(), { wallpaper = null, sheetCss = "" } = {}) {
   const source = safeUrl(doc.url);
@@ -540,11 +984,8 @@ ${sheetCss}</style>
 <body>
 <main class="window${doc.kind === "Sequence" ? " mono" : ""}">
 <div class="title-bar">${escapeHtml(doc.title)}</div>
-<fieldset><legend>Unit converter</legend>
-<label>Value <input id="cv" type="number" step="any" value="1" inputmode="decimal"></label>
-<label>From <select id="cf"></select></label>
-<label>To <select id="ct"></select></label>
-= <output id="co" aria-live="polite"></output>
+<fieldset class="calculator"><legend>Unit Calculator</legend>
+${CALCULATOR_HTML}
 </fieldset>
 <article class="page">
 <h1>${escapeHtml(doc.title)}</h1>
@@ -554,7 +995,7 @@ ${sections}
 </article>
 </main>
 <script>
-${offlineConverterScript()}
+${calculatorScript()}
 ${doc.sections?.some(section => section.blocks?.some(block => block.rawGrid)) ? offlineSheetScript() : ""}
 </script>
 </body>
@@ -601,6 +1042,9 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     windowTitle: $("window-title"),
     libraryToggle: $("library-toggle"),
     library: $("library"),
+    linked: $("linked"),
+    linkedToggle: $("linked-toggle"),
+    linkedList: $("linked-list"),
     docList: $("doc-list"),
     libraryMessage: $("library-message"),
     search: $("search"),
@@ -611,11 +1055,7 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     unitsToggle: $("units-toggle"),
     units: $("units"),
     unitsClose: $("units-close"),
-    unitValue: $("unit-value"),
-    unitFrom: $("unit-from"),
-    unitTo: $("unit-to"),
-    unitSwap: $("unit-swap"),
-    unitResult: $("unit-result"),
+    calculator: $("calculator"),
     download: $("download"),
     source: $("source-link"),
     statusKind: $("status-kind"),
@@ -634,6 +1074,10 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     abort: null,
     query: "",
     target: null,
+    libraryState: "pending", // "pending" | "loaded" | "failed"; see savedRecords.
+    sheets: new Map(),
+    unitsOpener: null,
+    calculator: null,
   };
 
   // ---- data
@@ -646,6 +1090,7 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
   }
 
   async function loadLibrary() {
+    state.libraryState = "pending";
     ui.libraryMessage.hidden = false;
     ui.libraryMessage.replaceChildren("Loading library…");
     try {
@@ -653,11 +1098,13 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
       state.library = documents;
       state.headers = [...documents.map((doc) => ({ ...doc, sections: null })), ...index];
       for (const doc of state.library) if (doc.sections) state.cache.set(doc.id, doc);
+      state.libraryState = "loaded";
       ui.libraryMessage.hidden = state.library.length > 0;
       ui.libraryMessage.replaceChildren("The library is empty.");
     } catch (error) {
       state.library = [];
       state.headers = [];
+      state.libraryState = "failed";
       ui.libraryMessage.replaceChildren(
         `Could not load the library. ${error.message} `,
         el("button", { type: "button", text: "Retry", onclick: () => loadLibrary().then(route) }),
@@ -741,8 +1188,8 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     const q = state.query.trim();
     ui.results.hidden = q.length < 2;
     if (ui.results.hidden) return;
-    const results = searchDocuments(searchCorpus([...state.cache.values()], state.headers), q);
-    ui.resultsHeading.textContent = results.length ? `${results.length} match${results.length === 1 ? "" : "es"}` : "No matches";
+    const { results, capped } = searchDocuments(searchCorpus([...state.cache.values()], state.headers), q);
+    ui.resultsHeading.textContent = !results.length ? "No matches" : results.length === 1 ? "1 match" : `${results.length}${capped ? "+" : ""} matches`;
     ui.resultList.replaceChildren(
       ...results.map((result) => {
         // Title hits show the highlighted title and kind; text hits show where they are.
@@ -777,11 +1224,53 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     if (state.current) renderBody(state.current);
   }
 
+  // ---- linked entries
+
+  const DIRECTIONS = { from: "links from here", to: "links to here", both: "links both ways" };
+
+  /** Shows Linked Entries for documents of a LINKED_KINDS kind and hides it otherwise. */
+  function renderLinked(doc) {
+    ui.linked.hidden = !doc || !LINKED_KINDS.has(doc.kind);
+    if (ui.linked.hidden) return;
+    const entries = linkedEntries(doc, savedRecords(state.libraryState, state.headers));
+    ui.linkedToggle.textContent = `Linked Entries (${entries.length})`;
+    ui.linkedList.replaceChildren(
+      ...(entries.length ? entries.map(linkedRow) : [el("li", { className: "linked-empty", text: "No linked entries." })]),
+    );
+  }
+
+  /** A Library-style row: saved records open here, anything else opens Benchling in a new tab. */
+  function linkedRow(entry) {
+    const meta = [entry.kind, DIRECTIONS[entry.direction], !entry.saved && "opens Benchling"].filter(Boolean).join(" · ");
+    const icon = entry.saved
+      ? iconImage(document, { name: entry.title, kind: entry.kind, type: "document" }, { className: "icon" })
+      : el("img", { className: "icon", src: "assets/icons/world.ico", alt: "" });
+    const target = entry.saved
+      ? { href: docHash(entry.id) }
+      : { href: entry.url, target: "_blank", rel: "noopener noreferrer", title: entry.url };
+    return el(
+      "li",
+      {},
+      el(
+        "a",
+        { className: "doc-link", ...target },
+        icon,
+        el("span", { className: "doc-link-text" }, el("span", { className: "doc-link-title", text: entry.title }), el("span", { className: "doc-link-meta", text: meta })),
+      ),
+    );
+  }
+
+  function setLinkedCollapsed(collapsed) {
+    ui.linkedToggle.setAttribute("aria-expanded", String(!collapsed));
+    ui.linkedList.hidden = collapsed;
+  }
+
   // ---- document view
 
   function showMessage(title, detail, busy = false, retry = null) {
     state.current = null;
     setChrome(null);
+    if (busy) ui.statusKind.textContent = "Loading";
     ui.doc.setAttribute("aria-busy", String(busy));
     ui.doc.replaceChildren(
       el(
@@ -827,12 +1316,14 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     ui.statusKind.textContent = doc ? doc.kind || "Document" : "Ready";
     ui.statusUpdated.textContent = doc ? metaText(doc) : "";
     renderLibrary();
+    renderLinked(doc);
   }
 
   function renderDocument(doc) {
     state.current = doc;
     state.progress = readProgress(storage, doc.id);
     state.storageOk = true;
+    state.sheets = new Map();
     setChrome(doc);
     ui.doc.setAttribute("aria-busy", "false");
     ui.doc.dataset.kind = doc.kind;
@@ -873,12 +1364,14 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
   /**
    * Appends a line with its Benchling links, convertible quantities and query
    * matches. Links to locally saved records open here; others open Benchling.
+   * Without a library to check against, every record link opens here.
    */
   function appendRichText(parent, line, links = []) {
+    const saved = savedRecords(state.libraryState, state.headers);
     let at = 0;
     for (const link of links) {
       appendQuantities(parent, line.slice(at, link.start));
-      const local = link.record && state.headers.some((header) => header.id === link.record);
+      const local = link.record && (!saved || saved.has(link.record));
       const anchor = el(
         "a",
         local
@@ -899,7 +1392,7 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
       appendHighlighted(parent, line.slice(from, q.start), state.query);
       const button = el("button", { type: "button", className: "qty", title: `Convert ${q.text}` });
       appendHighlighted(button, q.text, state.query);
-      button.addEventListener("click", () => openUnits(q.value, q.unit));
+      button.addEventListener("click", () => openUnits(button, q.value, q.unit));
       parent.append(button);
       from = q.end;
     }
@@ -953,12 +1446,18 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     );
     const scroller = el("div", { className: "table-scroll", tabIndex: 0, role: "region", "aria-label": caption || "Table" }, table);
     const item = el("li", { className: "line-table", "data-depth": String(depth) }, scroller);
-    if (rawGrid) {
+    if (rawGrid) item.prepend(calculatorFor(rawGrid));
+    return item;
+  }
+
+  /** One calculator per table for the open document, so re-renders keep its state and values. */
+  function calculatorFor(rawGrid) {
+    if (!state.sheets.has(rawGrid)) {
       const calculator = el("div");
       mountSheet(calculator, rawGrid);
-      item.prepend(calculator);
+      state.sheets.set(rawGrid, calculator);
     }
-    return item;
+    return state.sheets.get(rawGrid);
   }
 
   function toggleCheck(key, isChecked) {
@@ -1020,7 +1519,7 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     (node.querySelector("input") || ui.doc).focus({ preventScroll: true });
   }
 
-  // ---- drawers and converter
+  // ---- drawers and calculator
 
   function openLibraryDrawer(focus) {
     ui.reader.classList.add("library-open");
@@ -1033,44 +1532,37 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     ui.libraryToggle.setAttribute("aria-expanded", "false");
   }
 
-  function setUnitOptions() {
-    for (const g of UNIT_GROUPS) {
-      const og = el("optgroup", { label: g.label });
-      og.append(...g.units.map(([symbol]) => new Option(symbol, symbol)));
-      ui.unitFrom.append(og);
-    }
-  }
-
-  function syncTargetUnits(preferred) {
-    const info = unitInfo(ui.unitFrom.value);
-    const group = UNIT_GROUPS.find((g) => g.id === info.group);
-    const keep = preferred ?? ui.unitTo.value;
-    ui.unitTo.replaceChildren(...group.units.map(([symbol]) => new Option(symbol, symbol)));
-    ui.unitTo.value = unitInfo(keep)?.group === info.group ? keep : defaultTargetUnit(ui.unitFrom.value);
-  }
-
-  function updateConversion() {
-    const result = convert(ui.unitValue.value, ui.unitFrom.value, ui.unitTo.value);
-    ui.unitResult.textContent = result === null ? "Enter a number" : `${formatNumber(result)} ${ui.unitTo.value}`;
-  }
-
-  function openUnits(value, unit) {
-    if (value !== undefined) ui.unitValue.value = String(value);
-    if (unit && unitInfo(unit)) {
-      ui.unitFrom.value = unit;
-      syncTargetUnits(defaultTargetUnit(unit));
-    }
-    updateConversion();
+  /** Opens the calculator, prefilled from a document quantity when given; closing it returns focus to `opener`. */
+  function openUnits(opener, value, unit) {
+    state.unitsOpener = opener;
+    if (unit) state.calculator.prefill(value, unit);
     ui.units.hidden = false;
     ui.unitsToggle.setAttribute("aria-expanded", "true");
-    ui.unitValue.focus();
-    ui.unitValue.select();
+    revealOpener(opener);
+    state.calculator.focus();
+  }
+
+  /**
+   * Keeps the quantity that opened the calculator visible: scrolls the
+   * document clear of the window, and if it cannot scroll that far, moves
+   * the window to the top of the screen.
+   */
+  function revealOpener(opener) {
+    ui.units.classList.remove("units-top");
+    if (!ui.doc.contains(opener)) return;
+    const covered = () => {
+      const o = opener.getBoundingClientRect();
+      const w = ui.units.getBoundingClientRect();
+      return o.right > w.left && o.left < w.right && o.bottom > w.top && o.top < w.bottom ? o.bottom - w.top : 0;
+    };
+    if (covered()) ui.doc.scrollBy(0, covered() + 8);
+    if (covered()) ui.units.classList.add("units-top");
   }
 
   function closeUnits() {
     ui.units.hidden = true;
     ui.unitsToggle.setAttribute("aria-expanded", "false");
-    ui.unitsToggle.focus();
+    (state.unitsOpener?.isConnected ? state.unitsOpener : ui.unitsToggle).focus();
   }
 
   async function wallpaperDataUrl() {
@@ -1107,24 +1599,16 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
   // ---- wiring
 
   function bind() {
-    setUnitOptions();
-    ui.unitFrom.value = "µL";
-    syncTargetUnits("mL");
-    updateConversion();
-    ui.unitFrom.addEventListener("change", () => {
-      syncTargetUnits();
-      updateConversion();
-    });
-    ui.unitTo.addEventListener("change", updateConversion);
-    ui.unitValue.addEventListener("input", updateConversion);
-    ui.unitSwap.addEventListener("click", () => {
-      const [from, to] = [ui.unitFrom.value, ui.unitTo.value];
-      ui.unitFrom.value = to;
-      syncTargetUnits(from);
-      updateConversion();
-    });
-    ui.unitsToggle.addEventListener("click", () => (ui.units.hidden ? openUnits() : closeUnits()));
+    ui.calculator.innerHTML = CALCULATOR_HTML; // A constant: no document text is parsed as HTML.
+    state.calculator = bindCalculator(root, { onTab: () => !ui.units.hidden && revealOpener(state.unitsOpener) });
+    ui.unitsToggle.addEventListener("click", () => (ui.units.hidden ? openUnits(ui.unitsToggle) : closeUnits()));
     ui.unitsClose.addEventListener("click", closeUnits);
+    setLinkedCollapsed(readLinkedCollapsed(storage));
+    ui.linkedToggle.addEventListener("click", () => {
+      const collapsed = ui.linkedToggle.getAttribute("aria-expanded") === "true";
+      setLinkedCollapsed(collapsed);
+      writeLinkedCollapsed(storage, collapsed);
+    });
     ui.libraryToggle.addEventListener("click", () =>
       ui.reader.classList.contains("library-open") ? closeLibraryDrawer() : openLibraryDrawer(true),
     );
@@ -1135,7 +1619,7 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     ui.download.addEventListener("click", download);
     root.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
-      if (!ui.units.hidden && ui.units.contains(root.activeElement)) closeUnits();
+      if (!ui.units.hidden) closeUnits();
       else if (ui.reader.classList.contains("library-open")) {
         closeLibraryDrawer();
         ui.libraryToggle.focus();
@@ -1146,6 +1630,7 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
 
   async function start() {
     bind();
+    showMessage("Loading…", "", true);
     await loadLibrary();
     await route();
   }

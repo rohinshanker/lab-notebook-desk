@@ -34,7 +34,7 @@
             <img class="icon" src="assets/icons/directory_explorer.ico" alt="" />Files
           </a>
           <button type="button" id="units-toggle" aria-expanded="false" aria-controls="units">
-            <img class="icon" src="assets/icons/calculator.ico" alt="" />Units
+            <img class="icon" src="assets/icons/calculator.ico" alt="" />Calculator
           </button>
           <button type="button" id="download" disabled title="Download this document as one offline HTML file">
             <img class="icon" src="assets/icons/floppy_drive_3-5.ico" alt="" />Save
@@ -47,6 +47,12 @@
 
       <div class="panes">
         <nav id="library" class="library field" aria-label="Library">
+          <section id="linked" class="linked" aria-labelledby="linked-toggle" hidden>
+            <h2 class="pane-heading">
+              <button type="button" id="linked-toggle" class="pane-toggle" aria-expanded="true" aria-controls="linked-list">Linked Entries</button>
+            </h2>
+            <ul id="linked-list" class="doc-list"></ul>
+          </section>
           <h2 class="pane-heading">Library</h2>
           <p id="library-message" class="library-message" role="status"></p>
           <ul id="doc-list" class="doc-list"></ul>
@@ -68,25 +74,10 @@
     <section id="units" class="window units" aria-labelledby="units-title" hidden>
       <div class="title-bar">
         <img class="icon" src="assets/icons/calculator.ico" alt="" />
-        <h2 class="title-bar-text" id="units-title">Unit Converter</h2>
-        <button type="button" id="units-close" class="title-bar-close" aria-label="Close converter"></button>
+        <h2 class="title-bar-text" id="units-title">Unit Calculator</h2>
+        <button type="button" id="units-close" class="title-bar-close" aria-label="Close Unit Calculator"></button>
       </div>
-      <div class="window-body units-form">
-        <label class="units-value">
-          Value
-          <input id="unit-value" type="number" step="any" inputmode="decimal" value="1" />
-        </label>
-        <label>
-          From
-          <select id="unit-from"></select>
-        </label>
-        <button type="button" id="unit-swap" aria-label="Swap units">⇄</button>
-        <label>
-          To
-          <select id="unit-to"></select>
-        </label>
-        <p class="units-result field">= <output id="unit-result" for="unit-value unit-from unit-to" aria-live="polite"></output></p>
-      </div>
+      <div id="calculator" class="calculator"></div>
     </section>
   </body>
 </html>

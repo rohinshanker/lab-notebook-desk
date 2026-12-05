@@ -88,6 +88,93 @@ export function safeReturn(from) {
   return typeof from === "string" && /^\/explorer\.html(\?[^#\\]*)?$/.test(from) ? from : "/explorer.html";
 }
 
+/**
+ * Stamps this frame's current history entry as the Explorer page at `href`
+ * (absolute) before it opens File types. `nav` is a Navigation API object,
+ * absent in browsers without it. Where the API refuses (no current entry, a
+ * document being torn down) the entry stays unstamped, which only means the
+ * link navigates normally.
+ */
+export function markReturn(nav, href) {
+  try {
+    nav?.updateCurrentEntry({ state: { explorerReturn: href } });
+  } catch {
+    // Unstamped.
+  }
+}
+
+/** Removes this frame's Explorer stamp, if its current entry has one; never throws. */
+export function clearReturn(nav) {
+  try {
+    if (nav?.currentEntry?.getState()?.explorerReturn) nav.updateCurrentEntry({ state: null });
+  } catch {
+    // No entry this frame can still write to, so nothing to clear.
+  }
+}
+
+/** True for a navigate event that takes this frame, as a new entry, to the page at `href`. */
+export function isReturnNavigation(event, href) {
+  return event.navigationType === "push" && !event.destination.sameDocument && !event.downloadRequest && event.destination.url === href;
+}
+
+/** True for a click that lets a link navigate its own frame: primary button, no modifier, not prevented. */
+export function isPlainClick(event) {
+  return !event.defaultPrevented && !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
+
+/**
+ * Explorer's side of "Back to Explorer". The current entry is stamped only
+ * when this frame's navigate event says `link` itself is taking this frame
+ * to File types (its sourceElement). A modified click opens another tab and
+ * fires no navigate here; a scripted or typed address has no sourceElement;
+ * a shell that handles the link prevents the navigation; a browser without
+ * sourceElement never stamps, so the link stays a plain link. Any other
+ * navigate event (Explorer's own folder steps, a traversal) clears the stamp
+ * while the stamped entry is still current, as do an aborted navigation and
+ * every showing of Explorer, so the stamp outlives the navigation it was for
+ * only when the same File types address, typed, pasted or scripted, replaces
+ * that navigation while it is still pending, since that fires no navigate
+ * event here. `win` is Explorer's window; without the Navigation API this
+ * does nothing.
+ */
+export function watchReturn(nav, link, win) {
+  if (!nav) return;
+  nav.addEventListener("navigate", (event) => {
+    if (event.sourceElement === link && isReturnNavigation(event, link.href)) markReturn(nav, win.location.href);
+    else clearReturn(nav);
+  });
+  nav.addEventListener("navigateerror", () => clearReturn(nav));
+  win.addEventListener("pageshow", () => clearReturn(nav));
+}
+
+/**
+ * The history entry that "Back to Explorer" can traverse to: this frame's
+ * previous entry, when this page was just pushed from it and Explorer stamped
+ * it with `href` (entry URLs are hidden under the desk's no-referrer policy).
+ * A reload, a traversal, a pasted link, a new tab or a browser without the
+ * Navigation API gives null, and the link navigates normally instead, except
+ * for a pasted or typed File types address that replaced Explorer's own
+ * still-pending File types navigation, which returns through history too.
+ */
+export function returnEntry(nav, href) {
+  try {
+    const activation = nav?.activation;
+    const current = nav?.currentEntry;
+    if (!activation || !current || activation.navigationType !== "push" || !activation.from) return null;
+    const previous = nav.entries()[current.index - 1];
+    return previous && previous.key === activation.from.key && previous.getState()?.explorerReturn === href ? previous : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Traverses to `entry`; a traversal that another navigation supersedes is simply dropped. */
+export function traverseBack(nav, entry) {
+  const { committed, finished } = nav.traverseTo(entry.key);
+  committed.catch(() => {});
+  finished.catch(() => {});
+}
+
 // ---------------------------------------------------------------- lookup
 
 const bare = (ext) => String(ext).trim().toLowerCase().replace(/^\.+/, "");
@@ -187,7 +274,16 @@ function startKey(doc) {
   $("ft-count").textContent = `${FILE_TYPES.length} types · ${extensionIndex().size} extensions · ${nameIndex().size} file names`;
 
   const params = new URLSearchParams(location.search);
-  $("ft-back").href = safeReturn(params.get("from"));
+  const back = $("ft-back");
+  back.href = safeReturn(params.get("from"));
+  // Returning through history keeps Explorer's Back and Forward state.
+  back.addEventListener("click", (event) => {
+    if (!isPlainClick(event)) return;
+    const entry = returnEntry(globalThis.navigation, back.href);
+    if (!entry) return;
+    event.preventDefault();
+    traverseBack(globalThis.navigation, entry);
+  });
   const input = $("ft-query");
   const result = $("ft-result");
   const show = () => {

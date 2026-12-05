@@ -131,6 +131,42 @@ class Workflow(unittest.TestCase):
         line = sections_for(note)[0]["blocks"][0]
         self.assertEqual(line["links"][0]["url"], "https://lab.benchling.com/f/etr_Box")
 
+    def test_share_link_names_its_record_through_item_id(self):
+        note = sample()
+        part = note["entryDays"][0]["note"]["noteParts"][0]
+        share = "https://benchling.com/s/prt-Share1?item_id=prt_Box&m=slm-x"
+        part["formats"] = {"link": [{"start": 0, "end": 1, "data": {"url": share}},
+                                    {"start": 1, "end": 2, "data": {"url": "https://benchling.com/s/prt-Share2?item_id=prt_Box-x"}}]}
+        links = sections_for(note)[0]["blocks"][0]["links"]
+        self.assertEqual(links[0], {"start": 0, "end": 1, "url": share, "record": "prt_Box"})
+        self.assertNotIn("record", links[1])
+
+    def test_documents_list_saved_records_that_link_to_them(self):
+        def note(record_id, name, *urls, **updates):
+            record = sample() | {"id": record_id, "name": name, "editURL": f"/member/f/{record_id}/edit"} | updates
+            record["entryDays"][0]["note"]["noteParts"] = [
+                {"type": "text", "text": "link", "formats": {"link": [{"start": 0, "end": 4, "data": {"url": url}}]}} for url in urls]
+            (self.root / f"{record_id}.json").write_text(json.dumps(record))
+
+        target = "https://team.benchling.com/member/f/etr_Test-inventory/edit"
+        note("etr_Test", "Inventory", "https://team.benchling.com/member/f/etr_Beta/edit")
+        note("etr_Beta", "Beta log", target, target, "https://team.benchling.com/x/etr_Beta/edit")
+        note("etr_Alpha", "Alpha log", "https://team.benchling.com/s/etr-share?item_id=etr_Test")
+        note("etr_Gone", "Archived log", target, archiveRecord={"id": 1})
+        note("etr_Lost", "Unknown targets", "https://team.benchling.com/x/etr_Nowhere/edit", "https://team.benchling.com/x/etr_Gone/edit")
+        catalog = Catalog(self.root, "lib_Test", 0)
+        self.assertEqual(catalog.document("etr_Test")["linkedFrom"], [
+            {"id": "etr_Alpha", "title": "Alpha log", "kind": "Note"}, {"id": "etr_Beta", "title": "Beta log", "kind": "Note"}])
+        self.assertEqual(catalog.document("etr_Beta")["linkedFrom"], [{"id": "etr_Test", "title": "Inventory", "kind": "Note"}],
+                         "both directions; the self-link is ignored")
+        self.assertEqual(catalog.document("etr_Lost")["linkedFrom"], [])
+        broken = sample() | {"id": "etr_Broken", "name": "Broken log", "entryDays": [{"note": None}]}
+        (self.root / "etr_Broken.json").write_text(json.dumps(broken))
+        with self.assertLogs(level="WARNING") as logs:
+            self.assertIn("etr_Broken", [item["id"] for item in catalog.index(refresh=True)])
+        self.assertEqual(logs.output, ["WARNING:root:Leaving out links of unreadable local snapshot etr_Broken.json (TypeError)"],
+                         "an unreadable layout keeps its record, loses its links, and is named in one warning")
+
     def test_authenticated_transport(self):
         # No browser or account is contacted by this unit test.
         url = "https://lab.benchling.com/member/etr_Test-inventory/edit"

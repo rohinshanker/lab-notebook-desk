@@ -218,10 +218,11 @@
     inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a);
 }
 
+/* The Type column fits the longest registered type label once the pane has room. */
 .ex-columns,
 .ex-entry {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px 84px;
+  grid-template-columns: minmax(0, 1fr) clamp(72px, 13vw, 152px) 84px;
   gap: 8px;
   align-items: center;
 }
@@ -299,6 +300,89 @@
 
 .ex-entry[aria-selected="true"] .ex-entry-count {
   color: inherit;
+}
+
+/* ---- Folder tree: only the name column indents, six levels at most ---- */
+
+.ex-list {
+  --ex-caret: 28px;
+  --ex-indent: 16px;
+  --ex-depth-cap: 6;
+}
+
+.ex-entry {
+  position: relative;
+  --ex-inset: calc(min(var(--ex-depth, 0), var(--ex-depth-cap)) * var(--ex-indent));
+}
+
+/* The row's own 8px padding sits under the caret. */
+.ex-entry-name {
+  container: ex-name / inline-size;
+  padding-left: calc(var(--ex-inset) + var(--ex-caret) - 2px);
+}
+
+/* A deep row too narrow for its name and count keeps the name; the count stays in the row's label and the preview. */
+@media (min-width: 761px) {
+  @container ex-name (max-width: 159px) {
+    .ex-entry-count {
+      display: none;
+    }
+  }
+}
+
+/* The caret's hit box spans the whole row, even when a narrow row wraps. */
+.ex-caret {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--ex-inset);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ex-caret);
+  cursor: pointer;
+}
+
+/* Drawn like the reader's .pane-toggle; currentColor turns it white on the selected row. */
+.ex-caret::before {
+  content: "";
+  border-style: solid;
+  border-width: 4px 0 4px 5px;
+  border-color: transparent transparent transparent currentColor;
+}
+
+.ex-entry[aria-expanded="true"] .ex-caret::before {
+  border-width: 5px 4px 0;
+  border-color: currentColor transparent transparent;
+}
+
+.ex-caret-none {
+  cursor: inherit;
+}
+
+.ex-caret-none::before {
+  content: none;
+}
+
+.ex-tree-line {
+  padding: 3px 8px 3px calc(var(--ex-caret) + 6px + min(var(--ex-depth, 0), var(--ex-depth-cap)) * var(--ex-indent));
+  color: #555;
+  font-style: italic;
+}
+
+.ex-tree-error {
+  color: #800000;
+  font-style: normal;
+}
+
+@media (pointer: coarse) {
+  .ex-list {
+    --ex-caret: 32px;
+  }
+
+  .ex-entry {
+    min-height: 32px;
+  }
 }
 
 .ex-entry-kind,
@@ -486,6 +570,12 @@
 
   .ex-entry {
     min-height: 40px;
+  }
+
+  /* Five levels of 12px at most, and names wrap, so deep folders never scroll sideways. */
+  .ex-list {
+    --ex-indent: 12px;
+    --ex-depth-cap: 5;
   }
 
   .ex-entry-name {
