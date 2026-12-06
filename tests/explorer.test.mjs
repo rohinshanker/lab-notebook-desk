@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
+import { routeFor } from "../public/desk.js";
 import * as E from "../public/explorer.js";
 import { clearReturn, isPlainClick, isReturnNavigation, markReturn, returnEntry, traverseBack, watchReturn } from "../public/file-types.js";
 
@@ -106,6 +107,53 @@ test("helpers: plain clicks, return navigations and a superseded traversal", asy
   }
   assert.deepEqual(keys, ["a"]);
   assert.deepEqual(rejected, []);
+});
+
+test("formatTimestamp shows the instant in the zone it is given, across midnight", () => {
+  const late = "2026-11-21T03:30:00Z";
+  assert.equal(E.formatTimestamp(late, "America/Los_Angeles"), "2026-11-20 19:30", "evening the day before");
+  assert.equal(E.formatTimestamp(late, "Asia/Tokyo"), "2026-11-21 12:30");
+  assert.equal(E.formatTimestamp(late, "UTC"), "2026-11-21 03:30");
+  assert.equal(E.formatTimestamp("2026-11-20T23:30:00.250-08:00", "UTC"), "2026-11-21 07:30", "an offset is honoured");
+  assert.equal(E.formatTimestamp("2026-11-21T00:00:00+00:00", "UTC"), "2026-11-21 00:00", "midnight is 00, not 24");
+  assert.match(E.formatTimestamp(late), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/, "the viewer's own zone by default");
+  for (const value of ["2026-11-28", "", "2026-13-99T99:99:99Z", "soon"]) assert.equal(E.formatTimestamp(value, "Asia/Tokyo"), value);
+});
+
+test("folderLink gives the desk's route inside the desk and this page's form alone, and both round-trip", () => {
+  const page = "http://127.0.0.1:9/explorer.html?path=Old&item=Old%2Fx#here";
+  for (const path of ["Protocols/A%2FB", "!files/Analysis", "!files", ""]) {
+    const desk = E.folderLink(path, page, true);
+    assert.equal(desk, "http://127.0.0.1:9/#files/" + path);
+    const route = routeFor(desk, "http://127.0.0.1:9/");
+    assert.equal(route.kind, "explorer");
+    assert.equal(new URL(route.url, "http://127.0.0.1:9/").searchParams.get("path") || "", path, "the desk opens Explorer there");
+    const alone = new URL(E.folderLink(path, page, false));
+    assert.deepEqual([alone.pathname, alone.searchParams.get("path") || "", alone.hash], ["/explorer.html", path, ""]);
+  }
+  assert.equal(E.folderLink("", page, false), "http://127.0.0.1:9/explorer.html");
+});
+
+test("copyText uses the Clipboard API, else the copy command, and says whether either worked", async () => {
+  const calls = [];
+  const fakeDocument = (result) => {
+    const focused = { focus: () => calls.push("refocus") };
+    return {
+      activeElement: focused,
+      body: { append: (area) => calls.push(["append", area.value, area.readOnly, area.className]) },
+      createElement: (tag) => ({ tag, select: () => calls.push("select"), remove: () => calls.push("remove") }),
+      execCommand: (command) => { calls.push(command); if (result instanceof Error) throw result; return result; },
+    };
+  };
+  const writes = [];
+  assert.equal(await E.copyText("http://x/", fakeDocument(true), { writeText: async (text) => writes.push(text) }), true);
+  assert.deepEqual([writes, calls], [["http://x/"], []], "the API alone");
+  const refuse = { writeText: async () => { throw new DOMException("Denied", "NotAllowedError"); } };
+  assert.equal(await E.copyText("http://x/", fakeDocument(true), refuse), true);
+  assert.deepEqual(calls.splice(0), [["append", "http://x/", true, "ex-visually-hidden"], "select", "copy", "remove", "refocus"]);
+  assert.equal(await E.copyText("http://x/", fakeDocument(false), undefined), false, "no API, the command refused");
+  assert.equal(await E.copyText("http://x/", fakeDocument(new Error("unsupported")), {}), false, "the command throws");
+  assert.deepEqual(calls.splice(0).filter((call) => call === "remove" || call === "refocus"), ["remove", "refocus", "remove", "refocus"]);
 });
 
 describe("folder tree state", () => {

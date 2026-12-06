@@ -1,6 +1,6 @@
 // Explorer checks, run through browser_smoke.py against the real desk. The
 // workspace holds the record "Supply inventory" and the files
-// Analysis/notebook.ipynb and plate.csv; the empty folder is a mocked listing.
+// Analysis/notebook.ipynb and plate.csv; the empty, dated and image folders are mocked listings.
 // `part` selects one group of checks per run-code call, each within its time limit:
 // "navigation", "tree", "links" or "focus".
 async (driver, base, part) => {
@@ -202,11 +202,52 @@ async (driver, base, part) => {
           await view.close();
         }
       }
+      // Workspace file previews: the workspace's own plate.csv and notebook.ipynb, a mocked
+      // image folder, and an older server that sends no preview data.
+      const view = await driver.context().browser().newContext({viewport: {width: 1280, height: 800}});
+      const tab = await view.newPage();
+      tab.on("pageerror", error => errors.push(error.message));
+      tab.on("console", message => message.type() === "error" && errors.push(message.text()));
+      try {
+        const show = async item => {
+          await tab.goto(base + "/explorer.html?item=" + encodeURIComponent(item));
+          await tab.locator("#ex-preview a[download]").waitFor();
+        };
+        const parts = () => tab.locator("#ex-preview > *").evaluateAll(all => all.map(part => part.className));
+        await show("!files/plate.csv");
+        const table = await tab.locator(".ex-table").evaluate(t => [[...t.tHead.rows[0].cells].map(c => c.scope + ":" + c.textContent), t.tBodies[0].rows.length]);
+        if (JSON.stringify(table) !== JSON.stringify([["col:well", "col:od"], 0])) fail("CSV preview: " + JSON.stringify(table));
+        await show("!files/Analysis/notebook.ipynb");
+        if (await tab.locator("#ex-preview > .ex-hint").innerText() !== "This file could not be read as a notebook.") fail("A notebook without cells did not say so");
+        const shot = {type: "document", kind: "File", name: "shot.png", label: "shot.png", id: "shot.png", path: "!files/Shots/shot.png",
+          folder: "!files/Shots", location: "Demo workspace / Workspace files / Shots", updated: "", saved: "", size: 68, url: ""};
+        await tab.route("**/api/files?path=%21files%2FShots", route => route.fulfill({json: {
+          project: "Demo workspace", name: "Shots", path: "!files/Shots", parent: "!files",
+          crumbs: [{name: "Demo workspace", path: ""}, {name: "Workspace files", path: "!files"}, {name: "Shots", path: "!files/Shots"}],
+          entries: [shot], folders: 0, documents: 1,
+        }}));
+        await tab.route("**/api/preview?path=%21files%2FShots%2Fshot.png", route => route.fulfill({json: {...shot, reader: "", excerpt: [], truncated: false,
+          download: "/api/download?path=%21files%2FShots%2Fshot.png", preview: {kind: "image", src: "/api/image?path=%21files%2FShots%2Fshot.png"}}}));
+        await tab.route("**/api/image?path=%21files%2FShots%2Fshot.png", route => route.fulfill({contentType: "image/png",
+          body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64")}));
+        await tab.goto(base + "/explorer.html?path=%21files%2FShots&item=%21files%2FShots%2Fshot.png");
+        await tab.waitForFunction(() => document.querySelector(".ex-image")?.complete);
+        const image = await tab.locator(".ex-image").evaluate(img => [img.alt, img.naturalWidth]);
+        if (JSON.stringify(image) !== JSON.stringify(["shot.png", 1])) fail("Image preview: " + image);
+        await tab.route("**/api/preview?path=%21files%2Fplate.csv", async route => {
+          const {preview, ...rest} = await (await route.fetch()).json();
+          await route.fulfill({json: rest});
+        });
+        await show("!files/plate.csv");
+        if (JSON.stringify(await parts()) !== JSON.stringify(["ex-preview-heading", "ex-facts", "ex-actions"])) fail("An older server's pane changed: " + await parts());
+      } finally {
+        await view.close();
+      }
     }
     if (part === "links") {
       // Cold address items (fresh context, no remembered expansions) and blocked site data.
-      const cold = async (address, check, {init, setup, allow} = {}) => {
-        const view = await driver.context().browser().newContext({viewport: {width: 1280, height: 800}});
+      const cold = async (address, check, {init, setup, allow, timezoneId} = {}) => {
+        const view = await driver.context().browser().newContext({viewport: {width: 1280, height: 800}, timezoneId});
         const tab = await view.newPage();
         tab.on("pageerror", error => errors.push(error.message));
         tab.on("console", message => message.type() === "error" && !(allow && allow.test(message.text())) && errors.push(message.text()));
@@ -293,6 +334,59 @@ async (driver, base, part) => {
           Storage.prototype[name] = function (...args) { return this === window.sessionStorage ? deny() : original.apply(this, args); };
         }
       }});
+      // Dates are the viewer's own: a file changed at 09:30 UTC dates from the evening before in Honolulu.
+      const dated = {type: "document", kind: "File", name: "log.txt", label: "log.txt", id: "log.txt", path: "!files/Dated/log.txt",
+        folder: "!files/Dated", location: "Demo workspace / Workspace files / Dated", updated: "2026-11-21T09:30:00+00:00", saved: "", size: 3, url: ""};
+      for (const [timezoneId, day, time] of [["Pacific/Honolulu", "2026-11-20", "2026-11-20 23:30"], ["Asia/Tokyo", "2026-11-21", "2026-11-21 18:30"]]) {
+        await cold("/explorer.html?path=%21files%2FDated&item=%21files%2FDated%2Flog.txt", async tab => {
+          await tab.locator("#ex-preview dt", {hasText: "Modified"}).waitFor();
+          const shown = [await tab.locator("#ex-preview dt:has-text('Modified') + dd").innerText(),
+            await tab.locator("#ex-list [aria-selected=true] .ex-entry-updated").innerText(),
+            await tab.locator("#ex-list [aria-selected=true]").getAttribute("aria-label")];
+          if (JSON.stringify(shown) !== JSON.stringify([time, day, "log.txt, Plain text, updated " + day])) fail(`Dates in ${timezoneId}: ${shown}`);
+        }, {timezoneId, setup: async tab => {
+          await tab.route("**/api/files?path=%21files%2FDated", route => route.fulfill({json: {
+            project: "Demo workspace", name: "Dated", path: "!files/Dated", parent: "!files",
+            crumbs: [{name: "Demo workspace", path: ""}, {name: "Workspace files", path: "!files"}, {name: "Dated", path: "!files/Dated"}],
+            entries: [dated], folders: 0, documents: 1,
+          }}));
+          await tab.route("**/api/preview?path=%21files%2FDated%2Flog.txt", route => route.fulfill({json: {
+            ...dated, reader: "", excerpt: [], truncated: false, download: "/api/download?path=%21files%2FDated%2Flog.txt",
+          }}));
+        }});
+      }
+      // Copy link: alone, this page's address; in the desk, the desk's route. Both open the folder.
+      const copyView = await driver.context().browser().newContext({viewport: {width: 375, height: 812}, hasTouch: true, isMobile: true});
+      await copyView.grantPermissions(["clipboard-read", "clipboard-write"], {origin: base});
+      const copyTab = await copyView.newPage();
+      copyTab.on("pageerror", error => errors.push(error.message));
+      copyTab.on("console", message => message.type() === "error" && errors.push(message.text()));
+      try {
+        const copied = () => copyTab.evaluate(() => navigator.clipboard.readText());
+        await copyTab.goto(base + "/explorer.html?path=%21files%2FAnalysis");
+        await copyTab.locator("#ex-list[aria-busy=false] li").first().waitFor();
+        const copy = copyTab.locator("#ex-copy");
+        if ((await copy.boundingBox()).height < 32) fail("Copy link is smaller than 32px at 375");
+        await copy.tap();
+        await copyTab.locator("#ex-status", {hasText: "Copied a link to Analysis."}).waitFor();
+        if (await copied() !== base + "/explorer.html?path=%21files%2FAnalysis") fail("Standalone link: " + await copied());
+        await copyTab.goto(base + "/");
+        const frame = copyTab.frameLocator('iframe[data-desk-frame="explorer"]');
+        await frame.locator('#ex-list [aria-label^="Workspace files,"]').click();
+        await frame.locator("#ex-preview h2", {hasText: "Analysis"}).waitFor();
+        await frame.locator("#ex-preview").getByRole("button", {name: "Copy link"}).tap();
+        await frame.locator("#ex-status", {hasText: "Copied a link to Analysis."}).waitFor();
+        const link = await copied();
+        if (link !== base + "/#files/!files/Analysis") fail("Desk link: " + link);
+        const opened = await copyView.newPage();
+        await opened.goto(link);
+        const landed = opened.frameLocator('iframe[data-desk-frame="explorer"]');
+        await landed.locator(".ex-crumb-current", {hasText: "Analysis"}).waitFor();
+        const crumbs = await landed.locator(".ex-crumbs li").allInnerTexts();
+        if (JSON.stringify(crumbs) !== JSON.stringify(["Demo workspace", "Workspace files", "Analysis"])) fail("The desk link landed at " + crumbs);
+      } finally {
+        await copyView.close();
+      }
     }
     if (part === "focus") {
       // A background Explorer tab never takes focus: the desk opens on Figure Creator while
@@ -317,11 +411,25 @@ async (driver, base, part) => {
       });
       const kept = [await focusOf(behind), await figures.locator("#cy-name").inputValue()];
       if (JSON.stringify(kept) !== JSON.stringify(["frame:figures>cy-name", "abcd"])) fail("A background Explorer took focus at start: " + kept);
-      // Switching works as before: the tab button takes focus; Tab reaches the list
-      // (Chromium stops at +, Refresh and File types first; WebKit skips buttons and links); arrows move it.
+      // Picking Explorer puts focus in its list. The selected first row is a folder
+      // whatever the root lists, so ArrowRight opens it at once.
       const explorerTab = behind.getByRole("tab", {name: "Explorer"});
+      const figuresTab = behind.getByRole("tab", {name: "Figure Creator"});
+      const [explorerId, figuresId] = [await explorerTab.getAttribute("id"), await figuresTab.getAttribute("id")];
+      const selectedRow = behind.frameLocator('iframe[data-desk-frame="explorer"]').locator("#ex-list [aria-selected=true]");
       await explorerTab.click();
-      if (await focusOf(behind) !== await explorerTab.getAttribute("id")) fail("Switching to Explorer did not focus its tab");
+      if (await focusOf(behind) !== "frame:explorer>ex-list") fail("A click on the Explorer tab did not focus its list");
+      await behind.keyboard.press("ArrowRight");
+      if (await selectedRow.getAttribute("aria-expanded") !== "true") fail("Arrow keys did not reach the Explorer list after a click");
+      // Another tab keeps focus on its button; arrowing along the strip keeps focus on the strip.
+      await figuresTab.click();
+      if (await focusOf(behind) !== figuresId) fail("A click on Figure Creator left its tab");
+      for (const [key, id] of [["ArrowLeft", explorerId], ["ArrowRight", figuresId], ["Home", explorerId]]) {
+        await behind.keyboard.press(key);
+        if (await focusOf(behind) !== id) fail(`${key} along the strip moved focus off it`);
+      }
+      // Tab from the button still reaches the list (Chromium stops at +, Refresh, Copy link and
+      // File types first; WebKit skips buttons and links).
       const order = [];
       while (order.length < 6 && order.at(-1) !== "frame:explorer>ex-list") {
         await behind.keyboard.press("Tab");
@@ -329,13 +437,23 @@ async (driver, base, part) => {
       }
       const expected = driver.context().browser().browserType().name() === "webkit"
         ? ["frame:explorer>ex-list"]
-        : ["desk-new", "frame:explorer>ex-refresh", "frame:explorer>ex-types", "frame:explorer>ex-list"];
+        : ["desk-new", "frame:explorer>ex-refresh", "frame:explorer>ex-copy", "frame:explorer>ex-types", "frame:explorer>ex-list"];
       if (JSON.stringify(order) !== JSON.stringify(expected)) fail("Tab order from the Explorer tab changed: " + order);
-      // The selected first row is a folder whatever the root lists, so ArrowRight opens it.
-      const selectedRow = behind.frameLocator('iframe[data-desk-frame="explorer"]').locator("#ex-list [aria-selected=true]");
-      await behind.keyboard.press("ArrowRight");
-      if (await selectedRow.getAttribute("aria-expanded") !== "true") fail("Arrow keys did not reach the Explorer list after Tab");
+      for (const key of ["Enter", "Space"]) {
+        await explorerTab.focus();
+        await behind.keyboard.press(key);
+        if (await focusOf(behind) !== "frame:explorer>ex-list") fail(key + " on the Explorer tab did not focus its list");
+      }
       await behind.close();
+      // A tap picks the tab too.
+      const phone = await driver.context().browser().newContext({viewport: {width: 375, height: 812}, hasTouch: true, isMobile: true});
+      const tapped = await phone.newPage();
+      tapped.on("pageerror", error => errors.push(error.message));
+      await tapped.goto(base + "/#figures");
+      await tapped.frameLocator('iframe[data-desk-frame="explorer"]').locator("#ex-list[aria-busy=false] li").first().waitFor({state: "attached"});
+      await tapped.getByRole("tab", {name: "Explorer"}).tap();
+      if (await focusOf(tapped) !== "frame:explorer>ex-list") fail("A tap on the Explorer tab did not focus its list");
+      await phone.close();
       // Explorer on its own, and the desk opened on Explorer, focus the list at start.
       for (const [url, want] of [["/explorer.html", "ex-list"], ["/", "frame:explorer>ex-list"]]) {
         const start = await context.newPage();

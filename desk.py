@@ -6,7 +6,6 @@ import html
 import hashlib
 import json
 import mimetypes
-import shutil
 import sys
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,7 +15,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 from catalog import Catalog
 from explorer import Explorer
 from records import PROJECT_ID, fetch_record, store_record
-from workspace import WorkspaceFiles, create_workspace, setup_workspace
+from workspace import WorkspaceFiles, create_workspace, image_type, setup_workspace
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_PORT = 8874
@@ -39,6 +38,8 @@ class Desk:
             return {"index": index, "documents": [self.catalog.document(key) for key in self.featured if key in active]}
         if path == "/api/document":
             return self.catalog.document(query.get("id", [""])[0])
+        if path == "/api/search":
+            return self.catalog.search(query.get("q", [""])[0])
         folder = query.get("path", [""])[0]
         if path == "/api/files":
             if self.files and self.files.handles(folder):
@@ -64,6 +65,16 @@ class Desk:
         return target
 
 
+def copy_bytes(source, target, size, chunk=64 * 1024):
+    """Copy at most `size` bytes, the length a response declared, even if the file has grown since."""
+    while size > 0:
+        data = source.read(min(size, chunk))
+        if not data:
+            return
+        target.write(data)
+        size -= len(data)
+
+
 def make_handler(app, allowed_hosts):
     class Handler(BaseHTTPRequestHandler):
         def serve(self, send_body):
@@ -75,22 +86,23 @@ def make_handler(app, allowed_hosts):
                     return
                 target = urlsplit(self.path)
                 path = unquote(target.path)
-                if path == "/api/download":
+                if path in ("/api/download", "/api/image"):
                     if not app.files:
                         raise FileNotFoundError
                     name = parse_qs(target.query).get("path", [""])[0]
-                    with app.files.download(name) as (filename, size, handle):
+                    image = path == "/api/image"
+                    with (app.files.image if image else app.files.download)(name) as (filename, size, handle):
                         self.send_response(HTTPStatus.OK)
-                        self.send_header("Content-Type", "application/octet-stream")
+                        self.send_header("Content-Type", image_type(filename) if image else "application/octet-stream")
                         self.send_header("Content-Length", str(size))
                         self.send_header("Cache-Control", "no-store")
-                        self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(filename, safe=""))
+                        self.send_header("Content-Disposition", ("inline" if image else "attachment") + "; filename*=UTF-8''" + quote(filename, safe=""))
                         self.send_header("X-Content-Type-Options", "nosniff")
                         self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
                         self.end_headers()
                         if send_body:
                             try:
-                                shutil.copyfileobj(handle, self.wfile)
+                                copy_bytes(handle, self.wfile, size)
                             except (BrokenPipeError, ConnectionResetError):
                                 pass
                     return

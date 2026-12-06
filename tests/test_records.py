@@ -1,8 +1,10 @@
 """Synthetic setup, import, source validation and session transport checks."""
 
 import json
+import os
 import subprocess
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
@@ -299,7 +301,7 @@ class Workflow(unittest.TestCase):
         (self.root / "etr_Broken.json").write_text(json.dumps(broken))
         with self.assertLogs(level="WARNING") as logs:
             self.assertIn("etr_Broken", [item["id"] for item in catalog.index(refresh=True)])
-        self.assertEqual(logs.output, ["WARNING:root:Leaving out links of unreadable local snapshot etr_Broken.json (TypeError)"],
+        self.assertEqual(logs.output, ["WARNING:root:Leaving out links and text of unreadable local snapshot etr_Broken.json (TypeError)"],
                          "an unreadable layout keeps its record, loses its links, and is named in one warning")
 
     def test_authenticated_transport(self):
@@ -327,6 +329,35 @@ class Workflow(unittest.TestCase):
             self.assertIn("saved etr_Test", self.cli("pull", "https://benchling.com/example/etr_Test")[1])
         data = Catalog(self.root / "snapshots", "lib_Test").document("etr_Test")
         self.assertEqual(data["sections"][0]["lines"], ["Box A"])
+
+
+class SavedDate(unittest.TestCase):
+    """`saved` is the date the snapshot was written in the server's own time zone."""
+
+    def setUp(self):
+        previous = os.environ.get("TZ")
+
+        def restore():
+            if previous is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = previous
+            time.tzset()
+
+        self.addCleanup(restore)
+        os.environ["TZ"] = "America/New_York"
+        time.tzset()
+
+    def test_saved_is_the_local_date_either_side_of_midnight(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            path = root / "etr_Saved.json"
+            path.write_text(json.dumps({"id": "etr_Saved", "name": "Saved late", "folder": {"api_identifier": "lib_Dates"},
+                                        "entryDays": []}), encoding="utf-8")
+            # 03:30 UTC on the 21st is 22:30 on the 20th in New York; 05:30 UTC is 00:30 on the 21st.
+            for instant, day in ((1795231800, "2026-11-20"), (1795239000, "2026-11-21")):
+                os.utime(path, (instant, instant))
+                self.assertEqual(Catalog(root, "lib_Dates").index()[0]["saved"], day)
 
 
 if __name__ == "__main__":

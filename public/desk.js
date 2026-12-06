@@ -3,6 +3,7 @@
 //
 // Host routes (location.hash of index.html):
 //   "" or #files -> Explorer (pinned first tab, the default)
+//   #files/<path> -> Explorer at that folder (an opaque /api/files path)
 //   #doc/<id>    -> a reader tab for that record
 //   #reader      -> a reader tab on the library's first document
 //   #figures or #figures/<tool> -> pinned Figure Creator and its editors
@@ -64,6 +65,10 @@ export function routeFor(href, base) {
   const id = docId(url.hash);
   if (name === "" || name === "index.html") {
     if (id !== null) return { kind: "reader", url: docUrl(id), id, shell: true };
+    if (url.hash.startsWith("#files/")) {
+      const path = url.hash.slice("#files/".length);
+      return { kind: "explorer", url: path ? `${PAGES.explorer}?${new URLSearchParams({ path })}` : PAGES.explorer, id: null, shell: true };
+    }
     if (url.hash === "#reader") return { kind: "reader", url: PAGES.reader, id: null, shell: true };
     if (url.hash === "#cycler" || url.hash === "#figures" || url.hash.startsWith("#figures/")) {
       const slug = url.hash === "#cycler" ? "pcr-cycle" : url.hash.slice("#figures/".length);
@@ -80,9 +85,10 @@ export function routeFor(href, base) {
   return null;
 }
 
-/** The shell hash that reopens a tab of `kind` showing record `id`. */
+/** The shell hash that reopens a tab of `kind` showing record `id`, or Explorer at folder `id` (null: wherever it is). */
 export function hashFor(kind, id, page) {
   if (kind === "reader") return id === null ? "#reader" : `#doc/${encodeURIComponent(id)}`;
+  if (kind === "explorer") return id === null ? "" : `#files/${id}`;
   if (kind !== "figures") return "";
   const tool = figureTools.find((item) => item.page === page);
   return tool ? `#figures/${tool.id}` : "#figures";
@@ -426,7 +432,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     tab.frame = el("iframe", { className: "desk-frame", title: tab.label, "data-desk-frame": kind });
     tab.frame.addEventListener("load", () => onFrameLoad(tab));
     tab.panel = el("section", { className: "desk-panel", role: "tabpanel", id: panelId, "aria-labelledby": tabId, inert: true }, tab.frame);
-    tab.button.addEventListener("click", () => activate(tab, true));
+    tab.button.addEventListener("click", () => choose(tab));
     tab.item.addEventListener("auxclick", (event) => {
       if (event.button === 1 && tab.close) {
         event.preventDefault();
@@ -457,6 +463,16 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     reveal(tab);
     if (focus) tab.button.focus();
     sync(tab);
+  }
+
+  /**
+   * Activates a tab the person picked by click, tap, Enter, Space or the list;
+   * Explorer then hands focus to its file list. Arrowing along the strip
+   * activates without picking, so focus stays there.
+   */
+  function choose(tab) {
+    activate(tab, true);
+    if (tab.kind === "explorer") tab.frame.contentDocument?.getElementById("ex-list")?.focus({ preventScroll: true });
   }
 
   function closeTab(tab) {
@@ -608,7 +624,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
       closeListed(tab, true);
     } else {
       hideMore(false);
-      activate(tab, true);
+      choose(tab);
     }
   }
 

@@ -2,6 +2,7 @@
 // Paths are opaque strings issued by /api/files; the page never builds them.
 // The project name comes from /api/files at runtime.
 import { formatSize, iconImage, safeDownload, fileIcon, watchReturn } from "./file-types.js";
+import { hashFor } from "./desk.js";
 import { workspaceStorageKey } from "./workspace-storage.js";
 
 /** "1 folder", "2 files": a count and its noun, singular for exactly one. */
@@ -21,13 +22,66 @@ export function listingStatus(listing) {
   return folders + ", " + counted(listing.documents, "document") + " · " + counted(listing.total, "saved record") + scope;
 }
 
-/** Formats an ISO timestamp as local "YYYY-MM-DD HH:MM", as the reader does; other strings pass through. */
-export function formatTimestamp(value) {
+const clocks = new Map();
+
+/**
+ * Formats an ISO timestamp as "YYYY-MM-DD HH:MM" in `timeZone`, by default the
+ * viewer's own, as the reader does; other strings pass through.
+ */
+export function formatTimestamp(value, timeZone) {
   if (!/^\d{4}-\d{2}-\d{2}T/.test(value)) return value;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (!clocks.has(timeZone)) {
+    clocks.set(timeZone, new Intl.DateTimeFormat("en-US", {
+      timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }));
+  }
+  const part = Object.fromEntries(clocks.get(timeZone).formatToParts(date).map(({ type, value: text }) => [type, text]));
+  return `${part.year.padStart(4, "0")}-${part.month}-${part.day} ${part.hour}:${part.minute}`;
+}
+
+/**
+ * The address that opens Explorer at folder `path` (opaque, from /api/files):
+ * inside the desk its shell route, otherwise this standalone page's own form.
+ */
+export function folderLink(path, pageHref, inDesk) {
+  const url = new URL(pageHref);
+  if (inDesk) return new URL(hashFor("explorer", path), new URL(".", url)).href;
+  url.search = path ? "?" + new URLSearchParams({ path }) : "";
+  url.hash = "";
+  return url.href;
+}
+
+/**
+ * Puts `text` on the clipboard: the Clipboard API, or when that is missing or
+ * refused, the copy command on a selected text area. Resolves whether either worked.
+ */
+export async function copyText(text, doc, clipboard) {
+  try {
+    if (clipboard?.writeText) {
+      await clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Refused: try the copy command.
+  }
+  const area = doc.createElement("textarea");
+  area.value = text;
+  area.readOnly = true;
+  area.className = "ex-visually-hidden";
+  const focused = doc.activeElement;
+  doc.body.append(area);
+  area.select();
+  let copied = false;
+  try {
+    copied = doc.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  area.remove();
+  focused?.focus?.({ preventScroll: true });
+  return copied;
 }
 
 // ---- Folder tree: pure state helpers ------------------------------------------
@@ -159,7 +213,7 @@ function startExplorer() {
     list: $("ex-list"), crumbs: $("ex-crumbs"), preview: $("ex-preview"),
     message: $("ex-message"), status: $("ex-status"), back: $("ex-back"),
     forward: $("ex-forward"), up: $("ex-up"), refresh: $("ex-refresh"),
-    types: $("ex-types"), title: $("ex-title-text"),
+    types: $("ex-types"), title: $("ex-title-text"), copy: $("ex-copy"),
   };
   // `items` are the visible tree rows (treeRows items plus their <li>); `active`
   // indexes them. `pending` is an address item that waits for expanded folders;
@@ -229,8 +283,16 @@ function startExplorer() {
     els.back.disabled = historyIndex() <= 0;
     els.forward.disabled = historyIndex() >= maxIndex();
     els.up.disabled = !state.listing || state.listing.parent === null;
+    els.copy.disabled = !state.listing;
     // A button that disables itself under the keyboard hands focus to the listing.
-    if ([els.back, els.forward, els.up].includes(focused) && focused.disabled && document.hasFocus()) focusList();
+    if ([els.back, els.forward, els.up, els.copy].includes(focused) && focused.disabled && document.hasFocus()) focusList();
+  }
+
+  /** Copies a link that opens Explorer at folder `path`, and says how that went. */
+  async function copyLink(path, name) {
+    const link = folderLink(path, location.href, Boolean(window.deskEmbed));
+    const copied = await copyText(link, document, navigator.clipboard);
+    setStatus(copied ? `Copied a link to ${name}.` : `Could not copy the link to ${name}: ${link}`);
   }
 
   // ---- Fetching ----------------------------------------------------------------
@@ -675,9 +737,98 @@ function startExplorer() {
     const open = node("button", "ex-button", "Open folder");
     open.type = "button";
     open.addEventListener("click", () => openFolder(entry.path));
+    const link = node("button", "ex-button", "Copy link");
+    link.type = "button";
+    link.title = "Copy a link to this folder";
+    link.addEventListener("click", () => copyLink(entry.path, entry.name));
     const actions = node("p", "ex-actions");
-    actions.append(open);
+    actions.append(open, link);
     els.preview.replaceChildren(previewHeading(entry.name, entry), facts, actions);
+  }
+
+  // ---- Workspace file previews: plain data from /api/preview, built with textContent only ----
+
+  /** A labelled box for a file preview. */
+  function previewBox(label, className) {
+    const box = node("div", "ex-file-preview " + className);
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", label);
+    return box;
+  }
+
+  function tablePreview(data) {
+    const box = previewBox("Table preview", "ex-table-preview");
+    const rows = Array.isArray(data.rows) ? data.rows.filter(Array.isArray) : [];
+    if (!rows.length) {
+      box.append(node("p", "ex-hint", "This table is empty."));
+      return box;
+    }
+    const line = (cells, tag) => {
+      const tr = node("tr");
+      for (const cell of cells) {
+        const element = node(tag, "", String(cell));
+        if (tag === "th") element.scope = "col";
+        tr.append(element);
+      }
+      return tr;
+    };
+    const table = node("table", "ex-table");
+    const head = node("thead");
+    const body = node("tbody");
+    head.append(line(rows[0], "th"));
+    body.append(...rows.slice(1).map((row) => line(row, "td")));
+    table.append(head, body);
+    // A wide table scrolls inside the pane; a tab stop lets the keyboard scroll it.
+    const scroller = node("div", "ex-table-scroll");
+    scroller.tabIndex = 0;
+    scroller.setAttribute("role", "region");
+    scroller.setAttribute("aria-label", "Table, scrollable");
+    scroller.append(table);
+    box.append(scroller);
+    const kept = [data.more_rows && `${rows.length} rows`, data.more_columns && `${rows[0].length} columns`].filter(Boolean);
+    if (kept.length) box.append(node("p", "ex-more", `Preview shows only the first ${kept.join(" and ")}. Download the file for all of it.`));
+    if (data.clipped) box.append(node("p", "ex-more", "Long cells are shortened."));
+    return box;
+  }
+
+  function notebookPreview(data) {
+    const box = previewBox("Notebook preview", "ex-notebook");
+    const cells = (Array.isArray(data.cells) ? data.cells : []).filter((cell) => typeof cell?.text === "string");
+    for (const cell of cells) {
+      const item = node("div", "ex-nb-cell");
+      item.append(node("p", "ex-nb-label", { markdown: "Markdown", code: "Code", raw: "Raw text" }[cell.type] || "Cell"));
+      item.append(node(cell.type === "code" ? "pre" : "p", cell.type === "code" ? "ex-nb-code" : "ex-nb-text", cell.text));
+      const outputs = (Array.isArray(cell.outputs) ? cell.outputs : []).filter((output) => typeof output === "string");
+      if (outputs.length) item.append(node("p", "ex-nb-label", "Output"), ...outputs.map((output) => node("pre", "ex-nb-output", output)));
+      box.append(item);
+    }
+    if (!cells.length) box.append(node("p", "ex-hint", "This notebook has no cells to show."));
+    if (data.more_cells || data.clipped) box.append(node("p", "ex-more", "Preview shortened. Download the notebook for all of it."));
+    if (Number.isInteger(data.omitted) && data.omitted > 0) {
+      box.append(node("p", "ex-more", `${counted(data.omitted, "item")} not shown: rich output such as HTML, images or scripts, or an unknown cell type.`));
+    }
+    return box;
+  }
+
+  function imagePreview(data, name) {
+    if (typeof data.src !== "string" || !/^\/api\/image\?path=[^#\s]+$/.test(data.src)) return null;
+    const box = previewBox("Image preview", "ex-image-preview");
+    const image = node("img", "ex-image");
+    image.alt = name;
+    image.addEventListener("error", () => image.replaceWith(node("p", "ex-hint", "The image could not be shown here.")), { once: true });
+    image.src = data.src;
+    box.append(image);
+    return box;
+  }
+
+  /** The preview for a workspace file's `preview` data, or null when there is none to show (an older server sends none). */
+  function filePreview(data, name) {
+    if (!data || typeof data !== "object") return null;
+    if (data.kind === "none") return typeof data.reason === "string" ? node("p", "ex-hint", data.reason) : null;
+    if (data.kind === "table") return tablePreview(data);
+    if (data.kind === "notebook") return notebookPreview(data);
+    if (data.kind === "image") return imagePreview(data, name);
+    return null;
   }
 
   function renderDocumentPreview(doc) {
@@ -727,7 +878,9 @@ function startExplorer() {
       if (doc.truncated) box.append(node("p", "ex-more", "Excerpt shortened. Open the reader for the full saved copy."));
       parts.push(box);
     } else if (local) {
-      if (!download) parts.push(node("p", "ex-hint", "Local files have no preview here."));
+      const shown = filePreview(doc.preview, String(doc.name || ""));
+      if (shown) parts.push(shown);
+      else if (!download) parts.push(node("p", "ex-hint", "Local files have no preview here."));
     } else if (!reader) {
       parts.push(node("p", "ex-hint", "Preview is not available for this record type. Open the Benchling original for its contents."));
     }
@@ -884,6 +1037,7 @@ function startExplorer() {
     els.forward.addEventListener("click", () => history.forward());
     els.up.addEventListener("click", goUp);
     els.refresh.addEventListener("click", refresh);
+    els.copy.addEventListener("click", () => state.listing && copyLink(state.listing.path, state.listing.name || projectName()));
     watchReturn(globalThis.navigation, els.types, window);
     els.list.addEventListener("keydown", onListKey);
     els.list.addEventListener("dblclick", (event) => {

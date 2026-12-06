@@ -1,13 +1,18 @@
 """Read the saved Benchling project and cache only records with verified ancestry."""
 
+import heapq
 import json
 import logging
 import math
 import re
 import threading
 import time
+import unicodedata
+from bisect import bisect_right
+from collections import Counter
 from decimal import MAX_PREC, ROUND_HALF_UP, Context, Decimal
-from datetime import datetime, timezone
+from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -17,6 +22,22 @@ LIST_MARKERS = {"bullet": "• ", "checkbox-checked": "☑ ", "checkbox-unchecke
 LINKED_ID = re.compile(r"(?:prt|etr|seq)_[A-Za-z0-9]+(?=-|$)")
 HEADER_LEVELS = {"header_1": 1, "header_2": 2, "subheader_1": 3}
 MAX_DEPTH = 6
+SEARCH_QUERY_CHARS = 200  # longest query, counted after normalizing
+SEARCH_TERMS = 8  # most terms in one query
+SEARCH_HITS = 50  # most records in one answer
+SEARCH_SNIPPETS = 3  # most snippets for one record
+SNIPPET_CHARS = 160  # record text in one snippet, unless a single match is longer
+SNIPPET_LEAD = 40  # text kept before a snippet's first match
+ELLIPSIS = "\u2026"
+SURROGATE = re.compile("[\ud800-\udfff]")  # escaped in JSON, a lone one cannot be sent as UTF-8
+NON_ASCII = re.compile(r"[^\x00-\x7f]")  # every ASCII character folds to one character
+
+
+class ServerText(str):
+    """Wording the desk writes itself, such as a placeholder title or notice.
+
+    It serializes as plain text; search leaves it out.
+    """
 
 
 def project_folders(folder, project_id):
@@ -303,7 +324,7 @@ def table_parts(table, depth=0, calculator=False, evaluation=None):
             out.append(item)
         rows.append({"label": label if row_labels else None, "cells": out})
     if not lines:
-        return ["Table available in the Benchling original."], None
+        return [ServerText("Table available in the Benchling original.")], None
     block = {"type": "table", "depth": depth, "caption": label_text(table.get("name")),
              "columns": columns, "headerRow": bool(table.get("headerRow")),
              "headerColumn": bool(table.get("headerCol")), "rows": rows}
@@ -368,7 +389,7 @@ def note_sections(record):
     sections = []
     for day in record.get("entryDays", []):
         title = " · ".join(str(value) for value in (day.get("date"), day.get("title")) if value)
-        out = SectionBuilder(title or "Entry")
+        out = SectionBuilder(title or ServerText("Entry"))
         for part in day["note"]["noteParts"]:
             depth = depth_of(part.get("indentation"))
             if part.get("text"):
@@ -381,10 +402,10 @@ def note_sections(record):
                 table = part.get("table") or {}
                 out.table(table, depth, evaluation=table_evaluation(record, table))
             elif part.get("type") == "note_linked_object":
-                name = (part.get("item") or {}).get("name") or "See Benchling original"
-                out.text("Linked object · " + name, "meta", depth)
+                name = (part.get("item") or {}).get("name")
+                out.text("Linked object · " + name if name else ServerText("Linked object · See Benchling original"), "meta", depth)
             elif part.get("type") != "text":
-                out.text("Embedded content available in the Benchling original.", "meta", depth)
+                out.text(ServerText("Embedded content available in the Benchling original."), "meta", depth)
         sections.append(out.section())
     return sections
 
@@ -393,14 +414,14 @@ def protocol_sections(record, calculator=False):
     origin = record_origin(record)
     sections = []
     if record.get("description"):
-        out = SectionBuilder("Description")
+        out = SectionBuilder(ServerText("Description"))
         offset = 0
         for chunk in record["description"].splitlines(keepends=True):
             line = (chunk.splitlines() or [""])[0]
             out.text(line, links=link_ranges(record.get("descriptionFormats"), offset, offset + utf16_length(line), origin=origin))
             offset += utf16_length(chunk)
         sections.append(out.section())
-    materials = SectionBuilder("Materials")
+    materials = SectionBuilder(ServerText("Materials"))
     for item in record.get("materials", []):
         if item.get("name"):
             materials.text(item["name"])
@@ -409,7 +430,7 @@ def protocol_sections(record, calculator=False):
                 materials.text(component["raw_text"], "text", 1 if item.get("name") else 0)
     if materials.lines:
         sections.append(materials.section())
-    current = SectionBuilder("Steps")
+    current = SectionBuilder(ServerText("Steps"))
     for step in record.get("steps", []):
         text = step.get("text")
         level = step.get("level")
@@ -425,7 +446,7 @@ def protocol_sections(record, calculator=False):
         if step.get("table"):
             current.table(step["table"], depth, calculator, table_evaluation(record, step["table"]))
         if step.get("image"):
-            current.text("Image available in the Benchling original.", "meta", depth)
+            current.text(ServerText("Image available in the Benchling original."), "meta", depth)
         if step.get("time_seconds") is not None:
             current.text(f'Timer · {step["time_seconds"]} s', "meta", depth)
     if current.lines or current.title != "Steps":
@@ -439,31 +460,235 @@ def sections_for(record, calculator=False):
         return protocol_sections(record, calculator)
     if kind == "etr":
         return note_sections(record)
-    out = SectionBuilder("Sequence record")
-    out.text("Open the original in Benchling for the sequence and annotations.", "meta")
+    out = SectionBuilder(ServerText("Sequence record"))
+    out.text(ServerText("Open the original in Benchling for the sequence and annotations."), "meta")
     return [out.section()]
 
 
-def outgoing_records(raw, name):
-    """Return the ids of other records that a record's displayed Benchling links name.
+def normalized(text):
+    """Return `text` in NFKC with whitespace runs collapsed to one space and trimmed."""
+    return " ".join(unicodedata.normalize("NFKC", text).split())
 
-    An unreadable layout keeps its record in the index without links; the
-    warning names only the snapshot file `name` and the exception type.
+
+def shown(text):
+    """Return `text` as a snippet shows it: NFC, which keeps its look, with whitespace runs collapsed.
+
+    A lone surrogate becomes U+FFFD, so a snippet can always be sent as UTF-8.
     """
+    return " ".join(unicodedata.normalize("NFC", SURROGATE.sub("\ufffd", text)).split())
+
+
+@lru_cache(maxsize=4096)
+def folded_char(char):
+    """One character in NFKC, case-folded: never empty, and whitespace only as spaces."""
+    return unicodedata.normalize("NFKC", char).casefold()
+
+
+def folding(text):
+    """Return `text` folded character by character, and where folding changed a length.
+
+    The second value is None, or (folded starts, positions in `text`, folded
+    sizes) of each character whose folding is not one character long.
+    """
+    if text.isascii():
+        return text.lower(), None
+    pieces, starts, chars, sizes, at, last = [], [], [], [], 0, 0
+    for found in NON_ASCII.finditer(text):
+        i = found.start()
+        piece = folded_char(found.group())
+        pieces += (text[last:i].lower(), piece)
+        at += i - last
+        if len(piece) != 1:
+            starts.append(at)
+            chars.append(i)
+            sizes.append(len(piece))
+        at += len(piece)
+        last = i + 1
+    pieces.append(text[last:].lower())
+    return "".join(pieces), (starts, chars, sizes) if starts else None
+
+
+def block_texts(sections):
+    """Yield the record's own text that the reader shows, in document order.
+
+    Each section gives its title, then its blocks: a text block's line; a table's
+    caption, column labels, then each row's label and cells. Wording the desk
+    writes itself (ServerText) is left out, as is an unsaved formula: the reader
+    shows a result it computes itself, which the server does not know.
+    """
+    for section in sections:
+        if not isinstance(section["title"], ServerText):
+            yield section["title"]
+        line = 0
+        for block in section["blocks"]:
+            if block["type"] == "text":
+                if not isinstance(section["lines"][line], ServerText):
+                    yield section["lines"][line]
+                line += 1
+                continue
+            line += (block["columns"] is not None) + len(block["rows"])
+            yield block["caption"]
+            yield from block["columns"] or ()
+            for row in block["rows"]:
+                yield row["label"] or ""
+                yield from (cell["text"] for cell in row["cells"] if cell and not cell.get("uncachedFormula"))
+
+
+class SearchText:
+    """A record's searchable title and text, folded once per character.
+
+    `segments` hold the text as snippets show it. `folded` joins their foldings
+    with newlines; `expansions` maps a folded position back to its segment's
+    character. A folded term holds no whitespace, so it never matches across
+    segments or words. That lets `groups` count matches over each distinct word
+    once: it joins the words that occur equally often.
+    """
+
+    __slots__ = ("title", "segments", "starts", "folded", "expansions", "words", "groups")
+
+    def __init__(self, title, texts):
+        self.title = folding(shown(title))[0]
+        self.segments = [text for text in map(shown, texts) if text]
+        folded, self.expansions = zip(*map(folding, self.segments)) if self.segments else ((), ())
+        self.starts, at = [], 0
+        for text in folded:
+            self.starts.append(at)
+            at += len(text) + 1
+        self.folded = "\n".join(folded)
+        counts = Counter(self.folded.split())
+        groups = {}
+        for word, count in counts.items():
+            groups.setdefault(count, []).append(word)
+        self.words = "\n".join(counts)
+        self.groups = [(count, "\n".join(words)) for count, words in groups.items()]
+
+    def holds(self, term):
+        return term in self.title or term in self.words
+
+    def count(self, term):
+        """Non-overlapping occurrences of `term` in the title and text."""
+        return self.title.count(term) + sum(count * words.count(term) for count, words in self.groups)
+
+    def matches(self, terms):
+        """Yield (start, end) of every occurrence that `count` counts in `folded`, in order of start."""
+        heap = [(at, -len(term), term) for term in terms for at in (self.folded.find(term),) if at >= 0]
+        heapq.heapify(heap)
+        while heap:
+            at, size, term = heap[0]
+            following = self.folded.find(term, at - size)
+            if following < 0:
+                heapq.heappop(heap)
+            else:
+                heapq.heapreplace(heap, (following, size, term))
+            yield at, at - size
+
+    def snippets(self, terms):
+        """Return up to SEARCH_SNIPPETS snippets around the terms' matches, in document order.
+
+        A window spans SNIPPET_CHARS from SNIPPET_LEAD characters before its first
+        match, or earlier near the end of the text, but never before the previous
+        window in its segment ended. It takes every later match that fits and ends
+        before a match it would split; only matches overlapping each other across
+        that end are split, and both windows mark their pieces.
+        """
+        out, window = [], None  # window: [segment, start, end, matches, furthest match end]
+        for at, end in self.matches(terms):
+            segment = bisect_right(self.starts, at) - 1
+            at, end = at - self.starts[segment], end - self.starts[segment]
+            start, stop = self.original(segment, at), self.original(segment, end - 1) + 1
+            same = window is not None and window[0] == segment
+            if same and stop <= window[2]:
+                window[3].append((start, stop))
+                window[4] = max(window[4], stop)
+                continue
+            floor = 0
+            if window:
+                if same and start < window[2]:
+                    window[2] = max(start, window[4])
+                out.append(self.parts(*window[:4]))
+                if len(out) == SEARCH_SNIPPETS:
+                    return out
+                floor = window[2] if same else 0
+            first = max(floor, min(start - SNIPPET_LEAD, len(self.segments[segment]) - SNIPPET_CHARS))
+            window = [segment, first, min(len(self.segments[segment]), max(stop, first + SNIPPET_CHARS)), [(start, stop)], stop]
+        if window:
+            out.append(self.parts(*window[:4]))
+        return out
+
+    def original(self, segment, at):
+        """Map folded position `at` of `segment` to the character it came from."""
+        if self.expansions[segment] is None:
+            return at
+        starts, chars, sizes = self.expansions[segment]
+        k = bisect_right(starts, at) - 1
+        if k < 0:
+            return at
+        return chars[k] if at < starts[k] + sizes[k] else chars[k] + 1 + at - starts[k] - sizes[k]
+
+    def parts(self, segment, start, end, matches):
+        """Split text[start:end] into match and non-match parts, with ellipses at cut edges.
+
+        Overlapping and adjacent matches mark one part.
+        """
+        text = self.segments[segment]
+        parts, at = [], start
+        before = ELLIPSIS if start else ""
+        for low, high in matches:
+            low = max(low, at)
+            if high <= low:
+                continue
+            if before + text[at:low]:
+                parts.append({"text": before + text[at:low], "match": False})
+                before = ""
+            if parts and parts[-1]["match"] and low == at:
+                parts[-1]["text"] += text[low:high]
+            else:
+                parts.append({"text": text[low:high], "match": True})
+            at = high
+        tail = text[at:end] + (ELLIPSIS if end < len(text) else "")
+        if tail:
+            parts.append({"text": tail, "match": False})
+        return parts
+
+
+def record_parts(raw, name):
+    """Return the ids of other records a record's displayed Benchling links name, and its SearchText.
+
+    An unreadable layout or text keeps its record in the index, searchable by
+    title, with whatever links were readable; the warning names only the
+    snapshot file `name` and the exception type.
+    """
+    sections, targets, text = None, frozenset(), SearchText(raw["name"], ())
     try:
         sections = sections_for(raw)
-    except (ValueError, AttributeError, KeyError, TypeError) as exc:
-        logging.warning("Leaving out links of unreadable local snapshot %s (%s)", name, type(exc).__name__)
-        return frozenset()
-    return frozenset(link["record"] for section in sections for block in section["blocks"]
-                     for link in block.get("links", ()) if "record" in link) - {raw["id"]}
+        targets = frozenset(link["record"] for section in sections for block in section["blocks"]
+                            for link in block.get("links", ()) if "record" in link) - {raw["id"]}
+        text = SearchText(raw["name"], block_texts(sections))
+    except (ValueError, AttributeError, KeyError, TypeError, IndexError) as exc:
+        logging.warning("Leaving out %s of unreadable local snapshot %s (%s)",
+                        "links and text" if sections is None else "text", name, type(exc).__name__)
+    return targets, text
+
+
+def search_terms(query):
+    """Return the normalized query and its distinct folded terms; ValueError when out of bounds.
+
+    The bounds apply to the NFKC query. Terms are folded character by character,
+    as record text is, so text matches itself even where NFKC of a whole string
+    would compose across characters.
+    """
+    text = normalized(query) if isinstance(query, str) else ""
+    terms = text.split(" ") if text else []
+    if not terms or len(text) > SEARCH_QUERY_CHARS or len(terms) > SEARCH_TERMS:
+        raise ValueError(f"Search for 1 to {SEARCH_TERMS} words, at most {SEARCH_QUERY_CHARS} characters.")
+    return text, list(dict.fromkeys(folding(shown(query))[0].split()))
 
 
 class Catalog:
     """A process-local, incremental index. Never read paths supplied by the browser.
 
-    Each active record's outgoing record links are cached with its snapshot, and
-    every scan inverts them into `linkedFrom` for document responses.
+    Each active record's outgoing record links and search text are cached with its
+    snapshot, and every scan inverts the links into `linkedFrom` for document responses.
     """
 
     def __init__(self, root, project_id, recheck_seconds=2, *, calculator_protocols=()):
@@ -494,18 +719,18 @@ class Catalog:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 folders = project_folders(raw.get("folder"), self.project_id)
                 if raw.get("id") != path.stem or folders is None or raw.get("archiveRecord"):
-                    records[path.stem] = (stamp, None, None, frozenset())
+                    records[path.stem] = (stamp, None, None, frozenset(), None)
                     continue
                 header = {"id": path.stem, "title": raw["name"], "kind": KINDS[match[1]],
                           "folders": folders, "updated": raw.get("modified_at") or "",
-                          "saved": datetime.fromtimestamp(stat.st_mtime, timezone.utc).date().isoformat(),
+                          "saved": datetime.fromtimestamp(stat.st_mtime).date().isoformat(),  # the server's local date
                           "url": source_url(raw.get("editURL"))}
-                records[path.stem] = (stamp, header, raw, outgoing_records(raw, path.name))
+                records[path.stem] = (stamp, header, raw, *record_parts(raw, path.name))
             except (OSError, ValueError, AttributeError, KeyError, TypeError) as exc:
                 logging.warning("Skipping unreadable local snapshot %s (%s)", path.name, type(exc).__name__)
         self._records = records
         incoming = {}
-        for _, header, _, targets in records.values():
+        for _, header, _, targets, _ in records.values():
             for target in targets if header else ():
                 incoming.setdefault(target, []).append({key: header[key] for key in ("id", "title", "kind")})
         self._incoming = {target: sorted(sources, key=lambda d: (d["title"].casefold(), d["id"]))
@@ -524,6 +749,27 @@ class Catalog:
             record = self._records.get(record_id)
             if not record or not record[1]:
                 raise FileNotFoundError("No active local copy of that project record.")
-            _, header, raw, _ = record
+            _, header, raw, _, _ = record
             return dict(header, sections=sections_for(raw, record_id in self.calculator_protocols),
                         linkedFrom=self._incoming.get(record_id, []))
+
+    def search(self, query):
+        """Answer `GET /api/search?q=` with the records holding every term of `query`.
+
+        Title matches come first, then more matches, then title and id. ValueError
+        when the query is empty, too long or has too many terms.
+        """
+        text, terms = search_terms(query)
+        with self._lock:
+            self._scan(False)
+            found = []
+            for _, header, _, _, record in self._records.values():
+                if header and all(record.holds(term) for term in terms):
+                    matches = sum(record.count(term) for term in terms)
+                    found.append((not all(term in record.title for term in terms), -matches,
+                                  header["title"].casefold(), header["id"], header, record))
+        found.sort(key=lambda item: item[:4])
+        hits = [{"id": header["id"], "title": header["title"], "kind": header["kind"], "titleMatch": not title_miss,
+                 "matches": -matches, "snippets": record.snippets(terms)}
+                for title_miss, matches, _, _, header, record in found[:SEARCH_HITS]]
+        return {"query": text, "hits": hits, "total": len(found), "truncated": len(found) > len(hits)}
