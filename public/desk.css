@@ -184,7 +184,8 @@
   flex: 1 1 auto;
   justify-content: flex-start;
   gap: 6px;
-  min-height: 24px;
+  min-width: 0;
+  min-height: 32px;
   padding: 2px 4px;
   background: transparent;
   box-shadow: none;
@@ -196,7 +197,12 @@
 }
 
 .desk-more-label {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .desk-more-row:hover .desk-more-open,
@@ -209,6 +215,8 @@
 
 .desk-more-close {
   flex: none;
+  min-width: 32px;
+  min-height: 32px;
 }
 
 /* Panels: inactive tabs stay laid out (keeping scroll and state) but hidden. */
@@ -256,6 +264,42 @@
   flex-direction: column;
   min-height: 0;
   gap: 4px;
+}
+
+.desk-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+}
+
+.desk-filters > input {
+  flex: 1 1 100%;
+  width: 100%;
+}
+
+.desk-filters label {
+  display: flex;
+  flex: 1 1 140px;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.desk-filters label[hidden] {
+  display: none;
+}
+
+.desk-filters input,
+.desk-filters select {
+  min-width: 0;
+  min-height: 32px;
+  max-width: 100%;
+}
+
+.desk-filters :focus-visible {
+  outline: 2px solid var(--select-bg);
+  outline-offset: 1px;
 }
 
 .desk-find-status {
@@ -351,8 +395,8 @@
   }
 
   .desk-more-close {
-    min-width: 28px;
-    min-height: 28px;
+    min-width: 32px;
+    min-height: 32px;
   }
 
   .desk-more-open {

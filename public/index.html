@@ -41,7 +41,11 @@
       </div>
       <div class="window-body desk-launcher-body">
         <label class="desk-find-label" for="desk-find">Find a document by title or record ID</label>
-        <input type="search" id="desk-find" placeholder="Search notebook" autocomplete="off" spellcheck="false" aria-describedby="desk-find-status" />
+        <div class="desk-filters">
+          <input type="search" id="desk-find" placeholder="Search notebook" autocomplete="off" spellcheck="false" aria-describedby="desk-find-status" />
+          <label hidden>Type<select aria-label="Type" id="desk-type" aria-describedby="desk-find-status"><option value="">All</option></select></label>
+          <label hidden>Folder<select aria-label="Folder" id="desk-folder" aria-describedby="desk-find-status"><option value="">All</option></select></label>
+        </div>
         <p class="desk-find-status" id="desk-find-status" role="status"></p>
         <ul class="desk-results field" id="desk-results" aria-label="Documents"></ul>
         <div class="desk-launch">

@@ -34,6 +34,8 @@ async (driver, base, part) => {
         return document.getElementById(tab.getAttribute("aria-controls")).querySelector("iframe").getAttribute("src").endsWith(id);
       }, id);
     }
+    await page.waitForFunction(() => globalThis.notebookDesk.tabs.every(tab =>
+      tab.kind !== "reader" || tab.frame.contentDocument?.getElementById("doc")?.getAttribute("aria-busy") === "false"));
   };
 
   for (const [width, height, touch] of Array.isArray(part) ? part : []) {
@@ -70,6 +72,27 @@ async (driver, base, part) => {
       const list = page.getByRole("dialog", {name: "More open tabs"});
       const box = await list.boundingBox();
       if (box.x < 0 || box.x + box.width > width || box.y + box.height > height) fail("The list leaves the viewport" + where);
+
+      const longTitle = "Synthetic sequence ".repeat(12).trim();
+      const hiddenTab = await page.evaluate(title => {
+        const tab = globalThis.notebookDesk.tabs.find(tab => tab.item.hidden);
+        tab.frame.contentDocument.title = title + " - Notebook Reader";
+        return tab.button.id;
+      }, longTitle);
+      const longRow = list.locator(".desk-more-open", {hasText: longTitle});
+      await longRow.waitFor();
+      if (await longRow.getAttribute("title") !== longTitle) fail("Full title hint missing");
+      const metricsLong = await longRow.evaluate(node => {
+        const label = node.querySelector(".desk-more-label"), close = node.nextElementSibling;
+        const range = document.createRange();
+        range.setStart(label.firstChild, 0);
+        range.setEnd(label.firstChild, 1);
+        return {height: label.clientHeight, line: range.getBoundingClientRect().height,
+          close: [close.offsetWidth, close.offsetHeight], clipped: label.scrollHeight > label.clientHeight};
+      });
+      if (metricsLong.height > 2 * metricsLong.line + 1 || metricsLong.close.some(n => n < 32))
+        fail("Long title row geometry: " + JSON.stringify(metricsLong));
+      await page.evaluate(id => { const tab = globalThis.notebookDesk.tabs.find(tab => tab.button.id === id); tab.frame.contentDocument.title = "Document not found - Notebook Reader"; }, hiddenTab);
       await list.locator(".desk-more-open").last().click();
       const chosen = await shown(page);
       if (chosen.active !== "etr_Demo" || chosen.strip.at(-1) !== "etr_Demo") fail("Chosen tab is not last and active: " + JSON.stringify(chosen));

@@ -124,21 +124,44 @@ export function restoreTabs(raw, base) {
 
 /** Library headers for the launcher: featured documents first, then the index, deduplicated. */
 export function libraryHeaders(body) {
-  const seen = new Set();
+  const seen = new Map();
   const headers = [];
   for (const item of [...(body?.documents || []), ...(body?.index || [])]) {
-    if (!item || typeof item.id !== "string" || seen.has(item.id)) continue;
-    seen.add(item.id);
-    headers.push({ id: item.id, title: typeof item.title === "string" && item.title ? item.title : item.id, kind: item.kind || "" });
+    if (!item || typeof item.id !== "string") continue;
+    const folders = Array.isArray(item.folders) ? item.folders.filter(part => typeof part === "string" && part) : [];
+    if (seen.has(item.id)) {
+      const header = seen.get(item.id);
+      if (!header.folders.length) header.folders = folders;
+      if (!header.kind) header.kind = item.kind || "";
+      continue;
+    }
+    const header = { id: item.id, title: typeof item.title === "string" && item.title ? item.title : item.id, kind: item.kind || "", folders };
+    seen.set(item.id, header);
+    headers.push(header);
   }
   return { featured: (body?.documents || []).length, headers };
 }
 
 /** Title substring or exact record ID, like `desk.py find`. */
 export function findDocuments(headers, term, limit = MAX_RESULTS) {
+  return term.trim() ? filterDocuments(headers, term, {}, limit).matches : [];
+}
+
+/** Combine title/ID search with exact kind and a folder subtree; count before capping. */
+export function filterDocuments(headers, term, { kind = "", folder = "" } = {}, limit = MAX_RESULTS) {
   const query = term.trim().toLowerCase();
-  if (!query) return [];
-  return headers.filter((h) => h.title.toLowerCase().includes(query) || h.id.toLowerCase() === query).slice(0, limit);
+  let path;
+  try {
+    path = folder ? JSON.parse(folder) : [];
+  } catch {
+    return { matches: [], total: 0 };
+  }
+  if (!Array.isArray(path) || path.some(part => typeof part !== "string")) return { matches: [], total: 0 };
+  const matches = headers.filter(header =>
+    (!query || header.title.toLowerCase().includes(query) || header.id.toLowerCase() === query) &&
+    (!kind || header.kind === kind) &&
+    path.every((part, index) => header.folders?.[index] === part));
+  return { matches: matches.slice(0, limit), total: matches.length };
 }
 
 // ---------------------------------------------------------------- overflow
@@ -227,6 +250,8 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     launcherClose: $("desk-launcher-close"),
     find: $("desk-find"),
     findStatus: $("desk-find-status"),
+    type: $("desk-type"),
+    folder: $("desk-folder"),
     results: $("desk-results"),
     newReader: $("desk-new-reader"),
   };
@@ -324,6 +349,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     }
     tab.text.textContent = tab.label;
     tab.rowText.textContent = tab.label;
+    tab.rowOpen.title = tab.label;
     tab.button.title = tab.label;
     tab.frame.title = tab.label;
     if (tab.close) {
@@ -385,7 +411,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     tab.item = el("div", { className: `desk-tab desk-tab-${kind}`, role: "presentation" }, tab.button);
     tab.rowIcon = tabIcon(tab);
     tab.rowText = el("span", { className: "desk-more-label", text: tab.label });
-    tab.rowOpen = el("button", { type: "button", className: "desk-more-open" }, tab.rowIcon, tab.rowText);
+    tab.rowOpen = el("button", { type: "button", className: "desk-more-open", title: tab.label }, tab.rowIcon, tab.rowText);
     tab.row = el("li", { className: "desk-more-row" }, tab.rowOpen);
     if (kind === "reader") {
       tab.button.setAttribute("aria-keyshortcuts", "Delete Shift+ArrowLeft Shift+ArrowRight");
@@ -780,6 +806,8 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
 
   function showLauncher() {
     hideMore(false);
+    ui.type.value = "";
+    ui.folder.value = "";
     ui.launcher.hidden = false;
     ui.add.setAttribute("aria-expanded", "true");
     const button = ui.add.getBoundingClientRect();
@@ -807,6 +835,7 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
       const response = await fetchImpl(LIBRARY_URL, { headers: { Accept: "application/json" } });
       if (!response.ok) throw new Error(`The desk server returned ${response.status}.`);
       library = libraryHeaders(await response.json());
+      renderFilters();
       renderResults();
     } catch (error) {
       library = null;
@@ -816,12 +845,42 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     }
   }
 
+  function renderFilters() {
+    const kinds = [...new Set(library.headers.map(header => header.kind).filter(Boolean))].sort();
+    const folders = new Map();
+    for (const header of library.headers) {
+      for (let depth = 1; depth <= header.folders.length; depth++) {
+        const path = header.folders.slice(0, depth);
+        folders.set(JSON.stringify(path), path);
+      }
+    }
+    const comparePaths = (a, b) => {
+      for (let index = 0; index < Math.min(a.length, b.length); index++) {
+        const order = a[index].localeCompare(b[index]);
+        if (order) return order;
+      }
+      return a.length - b.length;
+    };
+    const fill = (select, entries, hidden) => {
+      select.replaceChildren(el("option", { value: "", text: "All" }),
+        ...entries.map(([value, text]) => el("option", { value, text })));
+      select.parentElement.hidden = hidden;
+    };
+    fill(ui.type, kinds.map(kind => [kind, kind]), kinds.length < 2);
+    const hideFolder = [...folders.keys()].every(value =>
+      filterDocuments(library.headers, "", { folder: value }).total === library.headers.length);
+    fill(ui.folder, [...folders].sort((a, b) => comparePaths(a[1], b[1]))
+      .map(([value, path]) => [value, path.join(" / ")]), hideFolder);
+  }
+
   function renderResults() {
     if (!library || library.pending) return;
     const term = ui.find.value;
-    const found = term.trim() ? findDocuments(library.headers, term) : library.headers.slice(0, library.featured);
-    ui.findStatus.textContent = term.trim()
-      ? `${found.length === MAX_RESULTS ? "First " : ""}${found.length} ${found.length === 1 ? "match" : "matches"}`
+    const searching = term.trim() || ui.type.value || ui.folder.value;
+    const filtered = filterDocuments(library.headers, term, { kind: ui.type.value, folder: ui.folder.value });
+    const found = searching ? filtered.matches : library.headers.slice(0, library.featured);
+    ui.findStatus.textContent = searching
+      ? `${filtered.total} ${filtered.total === 1 ? "match" : "matches"}${filtered.total > found.length ? `; showing first ${found.length}` : ""}`
       : "Library";
     ui.results.replaceChildren(
       ...found.map((header) => {
@@ -876,6 +935,8 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
     ui.launcherClose.addEventListener("click", () => hideLauncher(true));
     ui.launcher.addEventListener("keydown", onLauncherKey);
     ui.find.addEventListener("input", renderResults);
+    ui.type.addEventListener("change", renderResults);
+    ui.folder.addEventListener("change", renderResults);
     ui.newReader.addEventListener("click", () => {
       hideLauncher(false);
       activate(addTab("reader", PAGES.reader), true);

@@ -104,3 +104,41 @@ test("a dragged tab never goes before the first closable tab, and holds still at
   assert.equal(dropIndex(after, 2, 59), 1);
   assert.equal(movedLabel("Buffer", 3, 5), "Buffer moved to position 3 of 5");
 });
+
+import * as D from "../public/desk.js";
+
+test("launcher filters preserve folder paths, combine predicates and count before capping", () => {
+  const body = {documents: [{id: "a", title: "Alpha", kind: "Note"}], index: [
+    {id: "a", folders: ["Shelf", "Nested"]}, {id: "b", title: "Beta", kind: "Protocol", folders: ["Shelf"]},
+    {id: "c", title: "Alpha two", kind: "Note", folders: null}, {id: "d", title: "Old", folders: [null, 4, "Shelf"]}, null]};
+  const {headers} = D.libraryHeaders(body);
+  assert.deepEqual(headers[0].folders, ["Shelf", "Nested"]);
+  assert.deepEqual(headers[2].folders, []);
+  assert.deepEqual(headers[3].folders, ["Shelf"]);
+  const filter = (term, options, limit) => D.filterDocuments(headers, term, options, limit);
+  assert.deepEqual(filter("", {kind: "Note"}), {matches: [headers[0], headers[2]], total: 2});
+  assert.deepEqual(filter("", {folder: JSON.stringify(["Shelf"])}).matches, [headers[0], headers[1], headers[3]]);
+  assert.deepEqual(filter("ALPHA", {kind: "Note", folder: JSON.stringify(["Shelf", "Nested"])}).matches, [headers[0]]);
+  assert.equal(filter("beta", {kind: "Note"}).total, 0);
+  assert.equal(filter("A", {kind: "Note"}, 1).total, 2);
+  assert.equal(filter("", {}, 0).matches.length, 0);
+  assert.equal(filter("b", {}).matches[0].id, "b");
+  assert.equal(D.findDocuments(headers, " ").length, 0);
+  assert.deepEqual(D.libraryHeaders(null), {headers: [], featured: 0});
+});
+
+test("folder subtree matching respects whole segments and encoded separators", () => {
+  const headers = [
+    {id: "a", title: "A", folders: ["Shelf", "Nested"]},
+    {id: "b", title: "B", folders: ["Shelf two"]},
+    {id: "c", title: "C", folders: ["Shelf / Nested"]},
+    {id: "d", title: "D"},
+  ];
+  const found = folder => D.filterDocuments(headers, "", {folder}).matches.map(header => header.id);
+  assert.deepEqual(found(JSON.stringify(["Shelf"])), ["a"]);
+  assert.deepEqual(found(JSON.stringify(["Shelf", "Nested"])), ["a"]);
+  assert.deepEqual(found(JSON.stringify(["Shelf / Nested"])), ["c"]);
+  assert.deepEqual(found("broken"), []);
+  assert.deepEqual(found("null"), []);
+  assert.deepEqual(found("[4]"), []);
+});
