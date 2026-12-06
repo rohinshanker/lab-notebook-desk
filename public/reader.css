@@ -564,15 +564,25 @@ mark {
   right: 24px;
   bottom: 48px;
   z-index: 10;
-  width: 340px;
-  max-height: calc(100dvh - 12px);
+  width: min(438px, calc(100vw - 12px));
+  max-height: calc(100dvh - 54px);
   overflow-y: auto;
   box-shadow: var(--border-window), 3px 3px 0 rgb(0 0 0 / 35%);
 }
 
 .units-top {
+  max-height: calc(100dvh - 22px);
   top: 16px;
   bottom: auto;
+}
+
+.units > .title-bar {
+  min-height: 28px;
+  gap: 7px;
+}
+
+.units #units-title {
+  font-size: 14px;
 }
 
 .units[hidden] {
@@ -580,39 +590,11 @@ mark {
 }
 
 .title-bar-close {
-  min-width: 16px;
-  min-height: 14px;
+  min-width: 21px;
+  min-height: 21px;
   margin-left: auto;
   padding: 0;
   background: var(--surface) url("assets/icons/close.svg") no-repeat center;
-}
-
-.calc-tabs {
-  display: flex;
-  margin: 6px 6px 0;
-  padding-left: 2px;
-}
-
-.calc-tab,
-.calc-tab:active {
-  position: relative;
-  top: 2px;
-  min-height: 22px;
-  padding: 0 10px;
-  box-shadow: inset 1px 1px var(--button-highlight), inset -1px 0 var(--window-frame), inset -2px 0 var(--button-shadow);
-}
-
-.calc-tab[aria-selected="true"] {
-  top: 0;
-  z-index: 1;
-  min-height: 25px;
-  font-weight: 700;
-}
-
-.calc-panel {
-  margin: 0 6px 6px;
-  padding: 10px 8px 8px;
-  box-shadow: inset 1px 1px var(--button-highlight), inset -1px -1px var(--window-frame), inset -2px -2px var(--button-shadow);
 }
 
 /* Fields align at the top so a hint under one field does not shift its neighbour. */
@@ -846,8 +828,7 @@ mark {
   .units {
     right: 6px;
     bottom: 6px;
-    left: 6px;
-    width: auto;
+    max-height: calc(100dvh - 12px);
   }
 
   .units-top {
@@ -871,14 +852,6 @@ mark {
   .title-bar-close {
     min-width: 28px;
     min-height: 28px;
-  }
-
-  .calc-tab {
-    min-height: 32px;
-  }
-
-  .calc-tab[aria-selected="true"] {
-    min-height: 35px;
   }
 
   .line input,

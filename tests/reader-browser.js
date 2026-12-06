@@ -2,7 +2,7 @@
 // workspace holds the invented records "Bench diary" (etr_DemoLog, three dated
 // days with headings), "Assay protocol" (prt_DemoAssay, linking to the diary)
 // and "Supply inventory" (etr_Demo, one day). `part` names the checks of this
-// run-code call: "calculator", "back", "outline" or "search".
+// run-code call: "calculator", "solution", "back", "outline" or "search".
 async (driver, base, part) => {
   const errors = [];
   const SEARCH_PAUSE_MS = 250; // the reader's SEARCH_DELAY_MS
@@ -58,6 +58,43 @@ async (driver, base, part) => {
     await view.locator("#calc-tab-convert").click();
   };
 
+  /** Make solution: a dry solute's final volume, then solvent or a second solution added to a sample. */
+  const solution = async view => {
+    const result = () => view.locator("#solution-result").innerText();
+    const unit = (id, value) => view.selectOption("#" + id + "-unit", value);
+    expect(await view.getByRole("tab", {selected: true}).innerText(), "Make solution", "the tab shown first");
+    expect(await result(), "80 µL", "4 µg at 50 ng/µL");
+    await view.locator("#solution-steps summary").click();
+    expect(await view.locator("#solution-formula").innerText(), "Read: solute 4 µg, target 50 ng/µL\n0.000004 g ÷ 0.05 g/L = 80 µL", "the arithmetic, inputs as read");
+    await view.fill("#solute", "4,0");
+    expect([await result(), await view.locator("#solute-hint").innerText(), await view.locator("#calc-status").textContent()],
+      ["80 µL", "Read as 4", "Solute amount: Read as 4"], "a decimal comma in a solution field");
+    await view.fill("#solute", "4");
+    expect(await view.locator("#solute-hint").isHidden(), true, "no reading without a comma");
+    await view.getByLabel("Existing solution", {exact: true}).check();
+    expect(await result(), "40 µL", "solvent to add to 40 µL at 100 ng/µL");
+    expect(/Final volume 80 µL/.test(await view.locator("#solution-detail").innerText()), true, "the final volume beside the answer");
+    await view.locator("#mix").check();
+    expect(await result(), "50 µL", "a second solution at 10 ng/µL");
+    await view.fill("#target", "110");
+    expect(/between the two concentrations/.test(await result()), true, "an unreachable target is refused in words");
+    expect(await view.locator("#solution-steps").isVisible(), false, "no arithmetic beside a refusal");
+    await view.locator("#mix").uncheck();
+    await unit("starting", "mM");
+    await unit("target", "µM");
+    expect(await view.locator("#target-unit option[value='ng/µL']").count(), 0, "a molar start offers molar targets only");
+    await view.fill("#starting", "1");
+    await view.fill("#target", "500");
+    expect(await result(), "40 µL", "1 mM to 500 µM");
+    await view.getByLabel("Dry solute", {exact: true}).check();
+    expect(await view.locator("#mw").isVisible(), true, "mass to molar asks for the molecular weight");
+    await view.fill("#mw", "100");
+    expect(await result(), "80 µL", "with a molecular weight of 100");
+    await unit("target", "ng/µL");
+    await view.fill("#target", "50");
+    expect([await result(), await view.locator("#mw").isVisible()], ["80 µL", false], "mass to mass needs no molecular weight");
+  };
+
   try {
     if (part === "calculator") {
       for (const touch of [false, true]) {
@@ -95,6 +132,55 @@ async (driver, base, part) => {
         expect(await page.locator("#final-strength-hint").innerText(), "Use at most the stock strength. " + reading, `a problem keeps the reading in ${locale}`);
         await context.close();
       }
+    } else if (part === "solution") {
+      const {context, page} = await open();
+      await reader(page, "#doc/etr_DemoLog");
+      await page.locator("#units-toggle").click();
+      expect(await page.evaluate(() => document.activeElement.id), "solute", "opening focuses the first solution field");
+      expect(await page.getByRole("tab").allInnerTexts(), ["Convert units", "Stock dilution", "Make solution"], "the three tabs");
+      await solution(page);
+      const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#download").click()]);
+      const stream = await download.createReadStream();
+      stream.setEncoding("utf8");
+      let html = "";
+      for await (const chunk of stream) html += chunk;
+      const offline = await driver.context().browser().newContext({offline: true});
+      const view = await offline.newPage();
+      view.on("pageerror", error => errors.push("offline: " + error.message));
+      await view.setContent(html);
+      await solution(view);
+      await offline.close();
+      // The window and its three tabs fit a tablet, a short landscape phone and a small phone.
+      await page.reload();
+      await page.locator("#doc[aria-busy=false]").waitFor();
+      await page.locator("#units-toggle").click();
+      await page.getByLabel("Existing solution", {exact: true}).check();
+      await page.locator("#mix").check();
+      for (const [width, height] of [[600, 780], [840, 390], [375, 667]]) {
+        await page.setViewportSize({width, height});
+        const box = await page.locator("#units").boundingBox();
+        expect([box.x >= 0 && box.y >= 0, box.width <= 438 && box.x + box.width <= width, box.y + box.height <= height],
+          [true, true, true], `the calculator window fits ${width}x${height}`);
+        const tabs = await page.getByRole("tab").evaluateAll(items => items.map(tab => {
+          const {width, bottom} = tab.getBoundingClientRect();
+          return [Math.round(width), Math.round(bottom)];
+        }));
+        expect([tabs[1], tabs[2]], [tabs[0], tabs[0]], `equal tabs at ${width}x${height}`);
+        expect(await page.locator("#solution-result").innerText(), "50 µL", `the answer shows at ${width}x${height}`);
+      }
+      await context.close();
+      const phone = await open({width: 375, height: 812, touch: true});
+      await reader(phone.page, "#doc/etr_DemoLog");
+      await phone.page.locator("#units-toggle").tap();
+      expect([await phone.page.getByRole("tab", {selected: true}).innerText(), await phone.page.locator("#solution-result").innerText()],
+        ["Make solution", "80 µL"], "the phone opens on Make solution");
+      await phone.page.getByLabel("Existing solution", {exact: true}).tap();
+      expect(await phone.page.locator("#solution-result").innerText(), "40 µL", "a tapped choice recalculates");
+      const fields = await phone.page.locator(".solution-field input:visible, .solution-field select:visible").evaluateAll(items =>
+        items.map(item => [Math.round(item.getBoundingClientRect().height) >= 32, getComputedStyle(item).fontSize]));
+      expect(fields, Array(6).fill([true, "16px"]), "touch fields and unit menus are 32 px tall with 16 px text");
+      expect(await phone.page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "no sideways scroll on the phone");
+      await phone.context.close();
     } else if (part === "back") {
       const {context, page} = await open({width: 1280, height: 500});
       await page.goto(base + "/#doc/prt_DemoAssay");

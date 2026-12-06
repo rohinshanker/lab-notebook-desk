@@ -43,6 +43,7 @@
 // All supplied wording is rendered through textContent; nothing from the
 // data is parsed as HTML.
 
+import { bindSolution, MASS_CONCENTRATION, MOLAR_CONCENTRATION, SOLUTION_HTML } from "./solution.js";
 import { downloadBlob } from "./downloads.js";
 import { iconImage } from "./file-types.js";
 import { evaluateGrid, hasFormulas, mountSheet, offlineSheetScript, sheetGridAttribute } from "./sheet.js";
@@ -995,12 +996,98 @@ output{font-weight:700}
 
 // ------------------------------------------------------------ calculator
 
+/** Prepare a final volume from dry solute, or add liquid to a fixed starting volume.
+ * Keep all conversions and comparisons exact until displaying the result.
+ * `formula` is a list of lines; the first shows every input as it was read.
+ */
+export function prepareSolution(input, options = {}) {
+  const scales = {...MASS_CONCENTRATION, ...MOLAR_CONCENTRATION};
+  const zero = {n: 0n, d: 1n, e: 0};
+  const scaled = (value, exponent) => ({...value, e: value.e + exponent});
+  const positive = (raw, label, allowZero = false) => {
+    const {amount, problem} = readAmount(raw, options);
+    if (problem || !amount || amount.n < 0n || (!allowZero && amount.n === 0n)) {
+      throw new RangeError(problem || `Enter a ${allowZero ? "non-negative" : "positive"} value for ${label}.`);
+    }
+    return amount;
+  };
+  const unitExponent = (unit, group) => {
+    const info = unitInfo(unit);
+    if (info?.group !== group) throw new RangeError("Choose compatible units.");
+    return info.exponent;
+  };
+  const concentration = (raw, unit, label, allowZero) => {
+    if (!Object.hasOwn(scales, unit)) throw new RangeError("Choose a concentration unit.");
+    return scaled(positive(raw, label, allowZero), scales[unit]);
+  };
+  const targetIsMolar = Object.hasOwn(MOLAR_CONCENTRATION, input.targetUnit);
+  const read = (name, raw, unit) => `${name} ${formatNumber(readAmount(raw, options).amount)} ${unit}`;
+  const volumeText = (value, unit) => {
+    const rounded = roundSignificant(value);
+    if (rangeSide(rounded)) throw new RangeError("The resulting volume is outside the calculator’s supported range.");
+    return formatNumber(rounded) + " " + unit;
+  };
+  try {
+    const target = concentration(input.target, input.targetUnit, "target concentration", false);
+    if (input.dry) {
+      const info = unitInfo(input.soluteUnit);
+      if (!info || !["mass", "amount"].includes(info.group)) throw new RangeError("Choose a mass or amount unit.");
+      let amount = scaled(positive(input.solute, "solute amount"), info.exponent);
+      if ((info.group === "amount") !== targetIsMolar) {
+        const mw = positive(input.mw, "molecular weight");
+        amount = targetIsMolar ? dividedBy(amount, mw) : times(amount, mw);
+      }
+      const litres = dividedBy(amount, target);
+      const order = orderOf(roundSignificant(litres));
+      const unit = order >= 0 ? "L" : order >= -3 ? "mL" : "µL";
+      const volume = volumeText(scaled(litres, -unitExponent(unit, "volume")), unit);
+      const base = targetIsMolar ? "mol" : "g";
+      const inputs = [read("solute", input.solute, input.soluteUnit), read("target", input.target, input.targetUnit)];
+      if ((info.group === "amount") !== targetIsMolar) inputs.push(read("molecular weight", input.mw, "g/mol"));
+      return {volume, detail: "Dissolve the solute, then bring the solution to this volume.",
+        formula: [`Read: ${inputs.join(", ")}`, `${formatNumber(amount)} ${base} ÷ ${formatNumber(target)} ${base}/L = ${volume}`]};
+    }
+    const startVolume = positive(input.volume, "starting volume");
+    unitExponent(input.volumeUnit, "volume");
+    const start = concentration(input.start, input.startUnit, "starting concentration", true);
+    const added = input.mix ? concentration(input.added, input.addedUnit, "added liquid concentration", true) : zero;
+    if ([input.startUnit, ...(input.mix ? [input.addedUnit] : [])].some(unit => Object.hasOwn(MOLAR_CONCENTRATION, unit) !== targetIsMolar)) {
+      throw new RangeError("Choose compatible concentration units.");
+    }
+    const diff = minus(start, target);
+    const gap = minus(target, added);
+    if (diff.n !== 0n && diff.n * gap.n <= 0n) {
+      throw new RangeError(input.mix ? "Choose a target between the two concentrations." : "The target exceeds the starting concentration. Adding solvent cannot reach it.");
+    }
+    const extra = diff.n === 0n ? zero : times(startVolume, dividedBy(diff, gap));
+    const volume = volumeText(extra, input.volumeUnit);
+    const finalVolume = volumeText(minus(startVolume, {...extra, n: -extra.n}), input.volumeUnit);
+    const term = value => formatNumber(scaled(value, -scales[input.targetUnit]));
+    // Near-equal concentrations can round to the same display value while their exact difference is nonzero.
+    const differenceText = (left, right, difference) => {
+      const a = term(left);
+      const b = term(right);
+      return a === b ? `(${term(difference)})` : `(${a} − ${b})`;
+    };
+    const note = !extra.n ? "Target already reached." : input.mix ? "Volumes assumed additive." : "Add solute-free solvent.";
+    const inputs = [read("starting", input.start, input.startUnit), read("volume", input.volume, input.volumeUnit), read("target", input.target, input.targetUnit)];
+    if (input.mix) inputs.push(read("added liquid", input.added, input.addedUnit));
+    return {volume, detail: `Final volume ${finalVolume} · ${note}`,
+      formula: [`Read: ${inputs.join(", ")}`, !extra.n ? "The starting solution already has the target concentration." :
+        `${formatNumber(startVolume)} ${input.volumeUnit} × ${differenceText(start, target, diff)} ÷ ${differenceText(target, added, gap)} = ${volume}`]};
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return {problem: error.message};
+  }
+}
+
 /** The Unit Calculator's tabs and panels; the reader window and saved files share it. */
 export const CALCULATOR_HTML = `<div class="calc-tabs" role="tablist" aria-label="Calculator mode">
-<button type="button" class="calc-tab" role="tab" id="calc-tab-convert" aria-controls="calc-convert" aria-selected="true">Convert</button>
+<button type="button" class="calc-tab" role="tab" id="calc-tab-convert" aria-controls="calc-convert" aria-selected="false" tabindex="-1">Convert units</button>
 <button type="button" class="calc-tab" role="tab" id="calc-tab-stock" aria-controls="calc-stock" aria-selected="false" tabindex="-1">Stock dilution</button>
+<button type="button" class="calc-tab" role="tab" id="calc-tab-solutions" aria-controls="calc-solutions" aria-selected="true">Make solution</button>
 </div>
-<div class="calc-panel" role="tabpanel" id="calc-convert" aria-labelledby="calc-tab-convert">
+<div class="calc-panel" role="tabpanel" id="calc-convert" aria-labelledby="calc-tab-convert" hidden>
 <div class="calc-grid">
 <label>Unit family<span class="pick"><select id="unit-family"></select><span class="pick-face" aria-hidden="true"></span></span></label>
 <span></span>
@@ -1022,6 +1109,7 @@ export const CALCULATOR_HTML = `<div class="calc-tabs" role="tablist" aria-label
 </div>
 <div class="field calc-answer" id="stock-output" aria-live="polite"></div>
 </div>
+${SOLUTION_HTML}
 <p class="calc-status" id="calc-status" role="status"></p>`;
 
 /** Script for saved files: the unit helpers and bindCalculator, scoped so nothing leaks. */
@@ -1029,7 +1117,7 @@ function calculatorScript() {
   const helpers = [
     unitInfo, familyLabel, scaleLabel, pow10, parseDecimal, localeDecimalComma, plainDecimal, superscript, orderOf, rangeSide, readAmount, commaReading,
     times, dividedBy, minus, roundSignificant, formatNumber, convert, conversion, readableUnit, dilutionFieldProblems,
-    stockDilution, defaultTargetUnit, selectOnFocus,
+    stockDilution, defaultTargetUnit, prepareSolution, bindSolution, selectOnFocus,
   ];
   return [
     "(() => {",
@@ -1038,6 +1126,8 @@ function calculatorScript() {
     `const SIGNIFICANT_DIGITS = ${SIGNIFICANT_DIGITS};`,
     `const RANGE_EXPONENT = ${RANGE_EXPONENT};`,
     `const MAX_ENTRY_LENGTH = ${MAX_ENTRY_LENGTH};`,
+    `const MASS_CONCENTRATION = ${JSON.stringify(MASS_CONCENTRATION)};`,
+    `const MOLAR_CONCENTRATION = ${JSON.stringify(MOLAR_CONCENTRATION)};`,
     ...helpers.map(String),
     `(${bindCalculator})(document);`,
     "})();",
@@ -1090,12 +1180,13 @@ export function selectOnFocus(input) {
 function bindCalculator(doc, { onTab } = {}) {
   const $ = (id) => doc.getElementById(id);
   const [family, value, from, to, totalUnit] = ["unit-family", "unit-value", "unit-from", "unit-to", "total-unit"].map($);
-  const tabs = [$("calc-tab-convert"), $("calc-tab-stock")];
+  const tabs = [$("calc-tab-convert"), $("calc-tab-stock"), $("calc-tab-solutions")];
   const numberFields = [...doc.querySelectorAll(".calc-panel input[inputmode=decimal]")];
   // The field's own words: a label's leading text, before its controls and hint.
   const fieldName = (input) => input.labels[0].firstChild.textContent.trim();
   // How this viewer writes decimals decides an entry like "1,234"; see parseDecimal.
   const options = { decimalComma: localeDecimalComma() };
+  bindSolution(doc, (input) => prepareSolution(input, options));
   const unitsOf = (id) => UNIT_GROUPS.find((g) => g.id === id).units;
   const fill = (select, items) => select.replaceChildren(...items.map(([v, text]) => new Option(text, v)));
   const para = (className, text) => Object.assign(doc.createElement("p"), { className, textContent: text });
@@ -1191,14 +1282,18 @@ function bindCalculator(doc, { onTab } = {}) {
       if (info.group === "volume") {
         $("total-volume").value = String(amount);
         totalUnit.value = unit;
-      } else {
+      }
+      if (info.group !== "volume" || tabs[1].getAttribute("aria-selected") !== "true") {
         showTab(tabs[0], false);
       }
       update();
     },
     /** Focuses and selects the main field of the visible tab. */
     focus() {
-      const field = tabs[0].getAttribute("aria-selected") === "true" ? value : $("total-volume");
+      const panel = $(tabs.find(tab => tab.getAttribute("aria-selected") === "true").getAttribute("aria-controls"));
+      const field = panel.id === "calc-solutions"
+        ? $(doc.querySelector('#calc-solutions input[value="dry"]').checked ? "solute" : "starting")
+        : panel.id === "calc-stock" ? $("total-volume") : value;
       field.focus();
       field.select();
     },
@@ -1217,7 +1312,7 @@ export function offlineBackground(wallpaperDataUrl) {
  * Builds a self-contained HTML file for offline reading, with a working
  * Unit Calculator. `wallpaper` is an optional base64 image data URL.
  */
-export function buildOfflineHtml(doc, checkedKeys = new Set(), { wallpaper = null, sheetCss = "" } = {}) {
+export function buildOfflineHtml(doc, checkedKeys = new Set(), { wallpaper = null, sheetCss = "", calculatorCss = "" } = {}) {
   const source = safeUrl(doc.url);
   const meta = [doc.kind, metaText(doc)].filter(Boolean);
   const box = (key, label) => `<input type="checkbox" aria-label="${escapeHtml(label)}"${checkedKeys.has(key) ? " checked" : ""}>`;
@@ -1259,6 +1354,7 @@ export function buildOfflineHtml(doc, checkedKeys = new Set(), { wallpaper = nul
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(doc.title)}</title>
 <style>:root{--wallpaper:${offlineBackground(wallpaper)}}${OFFLINE_CSS}
+${calculatorCss}
 ${sheetCss}</style>
 </head>
 <body>
@@ -2072,7 +2168,9 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
       hasSheet ? fetchImpl("sheet.css").then(response => response.ok ? response.text() : "").catch(() => "") : "",
     ]);
     ui.download.disabled = !state.current;
-    const html = buildOfflineHtml(doc, checked, { wallpaper, sheetCss });
+    const calculatorSheet = root.querySelector('link[href="calculator.css"]').sheet;
+    const calculatorCss = Array.from(calculatorSheet?.cssRules ?? [], rule => rule.cssText).join("\n");
+    const html = buildOfflineHtml(doc, checked, { wallpaper, sheetCss, calculatorCss });
     downloadBlob(root, new Blob([html], { type: "text/html;charset=utf-8" }), fileNameFor(doc));
   }
 

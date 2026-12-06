@@ -191,7 +191,7 @@ def check(workspace):
                 store_record(workspace / "snapshots", config["project_id"], record)
             time.sleep(2.1)
             reader_test = (ROOT / "tests/reader-browser.js").read_text(encoding="utf-8")
-            for part in ("calculator", "back", "outline", "search"):
+            for part in ("calculator", "solution", "back", "outline", "search"):
                 script = f"page => ({reader_test})(page, {json.dumps(local)}, {json.dumps(part)})"
                 if run(*cli, "--raw", "run-code", script, cwd=workspace, timeout=110).strip().strip('"') != "ok":
                     raise RuntimeError(f"Reader checks did not finish: {part}")
@@ -206,4 +206,4 @@ def check(workspace):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as scratch:
         check(Path(scratch))
-    print("Synthetic authenticated pull, idempotent refresh, reader at four widths and icon gallery passed. Figure Creator passed desktop and phone PNG export checks. Desk shell checks passed at four widths. Tab overflow checks passed at seven widths. Tab reorder checks passed by mouse, keyboard and touch. Reader checks passed for the calculator, Back, Outline and search.")
+    print("Synthetic authenticated pull, idempotent refresh, reader at four widths and icon gallery passed. Figure Creator passed desktop and phone PNG export checks. Desk shell checks passed at four widths. Tab overflow checks passed at seven widths. Tab reorder checks passed by mouse, keyboard and touch. Reader checks passed for the calculator, Make solution, Back, Outline and search.")
