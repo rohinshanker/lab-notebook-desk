@@ -51,6 +51,11 @@ body {
   display: none;
 }
 
+/* Back inside a desk tab: disabled, never hidden, when there is nowhere to go. */
+.back-arrow {
+  font-size: 9px;
+}
+
 /* Panes */
 .panes {
   position: relative;
@@ -67,7 +72,8 @@ body {
   overflow: auto;
 }
 
-.pane-heading {
+.pane-heading,
+.outline-heading {
   margin: 2px 2px 6px;
   padding-bottom: 3px;
   border-bottom: 1px solid var(--button-shadow);
@@ -121,6 +127,67 @@ body {
 
 .pane-toggle:focus-visible {
   outline-offset: 1px;
+}
+
+/* Outline: the open record's sections, below Linked Entries; a long list scrolls inside. */
+.outline {
+  margin-bottom: 12px;
+}
+
+.outline-list {
+  position: relative;
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.outline-link {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 3px 4px;
+  background: none;
+  box-shadow: none;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.outline-link[data-level="1"] { padding-left: 16px; }
+.outline-link[data-level="2"] { padding-left: 28px; }
+.outline-link[data-level="3"] { padding-left: 40px; }
+
+.outline-link:hover .outline-text {
+  text-decoration: underline;
+}
+
+.outline-link[aria-current] {
+  background: var(--select-bg);
+  color: var(--select-fg);
+}
+
+.outline-text {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A section the Outline moved focus to. */
+.doc [tabindex="-1"]:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .outline-link[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 .linked-empty {
@@ -267,6 +334,7 @@ mark {
 
 .section-title {
   margin: 24px 0 6px;
+  scroll-margin-top: 8px;
   padding-bottom: 3px;
   border-bottom: 2px solid var(--surface);
   font-size: 17px;
@@ -695,6 +763,21 @@ mark {
   font-family: var(--font-body);
 }
 
+/* How a field with a decimal comma was read; the status repeats it for screen readers. */
+.calc-hint.calc-note {
+  color: #333;
+}
+
+.calc-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Mobile: one column, library as a drawer over the document. */
 @media (max-width: 759px) {
   .reader {
@@ -774,6 +857,11 @@ mark {
 }
 
 @media (pointer: coarse) {
+  .back,
+  .outline-link {
+    min-height: 32px;
+  }
+
   .pane-toggle,
   .units input,
   .units select {

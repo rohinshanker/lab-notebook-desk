@@ -21,6 +21,7 @@
       </div>
 
       <div class="toolbar" role="toolbar" aria-label="Reader tools">
+        <button type="button" id="back" class="back" disabled hidden><span class="back-arrow" aria-hidden="true">◀</span>Back</button>
         <button type="button" id="library-toggle" class="library-toggle" aria-expanded="false" aria-controls="library">
           <img class="icon" src="assets/icons/notepad.ico" alt="" />Library
         </button>
@@ -52,6 +53,12 @@
               <button type="button" id="linked-toggle" class="pane-toggle" aria-expanded="true" aria-controls="linked-list">Linked Entries</button>
             </h2>
             <ul id="linked-list" class="doc-list"></ul>
+          </section>
+          <section id="outline" class="outline" aria-labelledby="outline-toggle" hidden>
+            <h2 class="outline-heading">
+              <button type="button" id="outline-toggle" class="pane-toggle" aria-expanded="true" aria-controls="outline-list">Outline</button>
+            </h2>
+            <ol id="outline-list" class="outline-list"></ol>
           </section>
           <h2 class="pane-heading">Library</h2>
           <p id="library-message" class="library-message" role="status"></p>

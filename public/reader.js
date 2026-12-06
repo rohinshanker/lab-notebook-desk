@@ -3,6 +3,11 @@
 // Data contract (served from the site root):
 //   GET api/library            -> {"documents": [Document, ...], "index"?: [Header, ...]}
 //   GET api/document?id=<id>   -> Document (404 when unknown)
+//   GET api/search?q=<text>    -> {query, hits: [{id, title, kind, titleMatch,
+//     matches, snippets: [[{text, match}]]}], total, truncated}: every saved
+//     record's text. 400 for a query the server will not search; an older
+//     server answers 404. The reader falls back to its own search on 400, 404,
+//     a failed request or an unreadable answer, and says so on a 5xx.
 //   Document = {id, title, kind, updated, saved, url, sections: [Section],
 //               linkedFrom?: [{id, title, kind}]}
 //   `linkedFrom` lists the saved records whose links name this one, by title.
@@ -45,12 +50,28 @@ import { evaluateGrid, hasFormulas, mountSheet, offlineSheetScript, sheetGridAtt
 export const API = {
   library: "api/library",
   document: (id) => `api/document?id=${encodeURIComponent(id)}`,
+  search: (q) => `api/search?q=${encodeURIComponent(q)}`,
 };
+
+/** Pause after typing before the reader asks the server to search, in ms. */
+export const SEARCH_DELAY_MS = 250;
+
+// Most of a server search answer the reader renders; the rest is dropped. Each
+// is several times what the server sends (50 hits, 3 snippets of about 160
+// characters), so only a malformed answer is ever cut.
+export const SEARCH_MAX_HITS = 200;
+export const SEARCH_MAX_SNIPPETS = 10;
+export const SEARCH_MAX_PARTS = 200;
+export const SEARCH_MAX_PART_CHARS = 2000;
+
+/** Longest record id the reader accepts from a search answer. */
+export const MAX_ID_LENGTH = 200;
 export const EXPLORER_URL = "explorer.html";
 import { workspaceStorageKey } from "./workspace-storage.js";
 
 export const STORAGE_PREFIX = workspaceStorageKey("notebook-reader:");
 export const LINKED_COLLAPSED_KEY = `${STORAGE_PREFIX}linked-collapsed`;
+export const OUTLINE_COLLAPSED_KEY = `${STORAGE_PREFIX}outline-collapsed`;
 export const WALLPAPER_URL = "assets/wallpaper/background-2200.jpg";
 
 // ---------------------------------------------------------------- units
@@ -109,12 +130,20 @@ export function pow10(k) {
 
 /**
  * Reads a typed or pasted number exactly as {n, d: 1n, e} without trailing
- * zeros in n. Accepts a sign, comma thousands groups ("1,000.5"), a leading or
- * trailing point and an exponent ("1e-3"); null for anything else, including
- * a decimal comma ("1,5") and an exponent too long to hold as a number.
+ * zeros in n. Accepts a sign, comma thousands groups ("1,000.5"), a leading
+ * or trailing point and an exponent ("1e-3"). A single comma without a point
+ * that cannot group thousands is the decimal separator ("1,5", "1234,5"). A
+ * comma that could do either ("1,234") is a decimal separator only when
+ * `decimalComma` says the viewer's locale writes decimals that way, and
+ * always when the whole part is zero ("0,123"), which no thousands group
+ * starts with. Returns null for anything else, including "1.234,5", "1,2,3"
+ * and an exponent too long to hold as a number.
  */
-export function parseDecimal(value) {
-  const match = /^([+-]?)(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(String(value ?? "").trim());
+export function parseDecimal(value, { decimalComma = false } = {}) {
+  const text = String(value ?? "").trim();
+  const comma = /^([+-]?)(\d*),(\d*)(?:e([+-]?\d+))?$/i.exec(text);
+  const grouped = /^([+-]?)(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(text);
+  const match = comma && (!grouped || decimalComma || !/[1-9]/.test(comma[2])) ? comma : grouped;
   if (!match || !/\d/.test(match[2] + (match[3] ?? ""))) return null;
   const [, sign, whole, fraction = "", exponent = "0"] = match;
   const digits = whole.replace(/,/g, "") + fraction;
@@ -128,10 +157,18 @@ export function parseDecimal(value) {
   return { n: sign === "-" ? -n : n, d: 1n, e };
 }
 
-/** Explains a decimal comma ("1,5"), which parseDecimal refuses; null for anything else. */
-export function decimalCommaHint(value) {
-  const text = String(value ?? "").trim();
-  return parseDecimal(text) === null && /^[+-]?\d*,\d+$/.test(text) ? `Use a point for decimals: ${text.replace(",", ".")}` : null;
+/** Whether the viewer's locale (or `locale`) writes decimals with a comma, as in "1,5". */
+export function localeDecimalComma(locale = undefined) {
+  return new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === "decimal")?.value === ",";
+}
+
+/** An exact decimal (d = 1n) in plain digits with a point and no grouping: 1000, 0.0015. */
+export function plainDecimal({ n, e }) {
+  const sign = n < 0n ? "-" : "";
+  const digits = String(n < 0n ? -n : n);
+  if (e >= 0) return sign + digits + "0".repeat(e);
+  const point = digits.length + e;
+  return sign + (point > 0 ? `${digits.slice(0, point)}.${digits.slice(point)}` : `0.${"0".repeat(-point)}${digits}`);
 }
 
 /** Superscript digits for a power of ten: -9 -> "⁻⁹". */
@@ -156,16 +193,27 @@ export function rangeSide(decimal) {
  * Reads a calculator field: {amount} for a number in range, {problem} with a
  * message for the field, or {} when it is blank.
  */
-export function readAmount(value) {
+export function readAmount(value, options = {}) {
   const text = String(value ?? "").trim();
   if (!text) return {};
   if (text.length > MAX_ENTRY_LENGTH) return { problem: `Too long: use at most ${MAX_ENTRY_LENGTH} characters` };
-  const amount = parseDecimal(text);
-  if (!amount) return { problem: decimalCommaHint(text) ?? "Enter a number like 2.5 or 1e-3" };
+  const amount = parseDecimal(text, options);
+  if (!amount) return { problem: "Enter a number like 2.5 or 1e-3" };
   const side = rangeSide(amount);
   if (side === "above") return { problem: `Too large: use at most 10${superscript(RANGE_EXPONENT)}` };
   if (side === "below") return { problem: `Too small: use at least 10${superscript(-RANGE_EXPONENT)}` };
   return { amount };
+}
+
+/**
+ * How a field holding a comma was read, in plain digits with a point ("1,000"
+ * -> "Read as 1000", "1,5" -> "Read as 1.5"), so no comma is applied
+ * silently; null for a field without a comma or one that is not a number.
+ */
+export function commaReading(value, options = {}) {
+  const text = String(value ?? "").trim();
+  const { amount } = text.includes(",") ? readAmount(text, options) : {};
+  return amount ? `Read as ${plainDecimal(amount)}` : null;
 }
 
 /** Exact product. */
@@ -236,8 +284,8 @@ export function convert(amount, from, to) {
  * for the same unit). A power-of-ten shift moves the rounded digits
  * unchanged, so each "=" holds for the digits shown.
  */
-export function conversion(value, from, to) {
-  const { amount } = readAmount(value);
+export function conversion(value, from, to, options = {}) {
+  const { amount } = readAmount(value, options);
   const exact = amount && convert(amount, from, to);
   if (!exact) return { problem: "Enter a number" };
   const shown = roundSignificant(exact);
@@ -246,7 +294,7 @@ export function conversion(value, from, to) {
   if (side === "below") return { problem: `Less than 10${superscript(-RANGE_EXPONENT)} ${to}. Choose a smaller unit.` };
   const result = `${formatNumber(shown)} ${to}`;
   const shift = unitInfo(from).exponent - unitInfo(to).exponent;
-  if (shift === 0) return { result, formula: ["Same unit, nothing to convert."] };
+  if (shift === 0) return { result, formula: [`${formatNumber(amount)} ${from} = ${result}`, "Same unit, nothing to convert."] };
   const size = Math.abs(shift);
   const factor = size <= 6 ? formatNumber({ n: 1n, d: 1n, e: size }) : `10${superscript(size)}`;
   const [larger, smaller] = shift > 0 ? [from, to] : [to, from];
@@ -269,8 +317,8 @@ export function readableUnit(amount, unit) {
  * readAmount's, else one for a value not above zero, else one for a final
  * strength above the stock strength.
  */
-export function dilutionFieldProblems(stock, final, total) {
-  const read = [stock, final, total].map(readAmount);
+export function dilutionFieldProblems(stock, final, total, options = {}) {
+  const read = [stock, final, total].map((value) => readAmount(value, options));
   const problems = read.map(({ amount, problem }) => problem ?? (amount && amount.n <= 0n ? "Use a number above zero" : null));
   const [s, f] = read.map(({ amount }) => amount);
   if (!problems[0] && !problems[1] && s && f && minus(s, f).n < 0n) problems[1] = "Use at most the stock strength";
@@ -285,8 +333,8 @@ export function dilutionFieldProblems(stock, final, total) {
  * formula line says "=" only when its shown numbers give its shown answer
  * after rounding, else "≈".
  */
-export function stockDilution(stock, final, total, unit) {
-  const [s, f, t] = [stock, final, total].map((value) => readAmount(value).amount);
+export function stockDilution(stock, final, total, unit, options = {}) {
+  const [s, f, t] = [stock, final, total].map((value) => readAmount(value, options).amount);
   if (![s, f, t].every((amount) => amount && amount.n > 0n) || unitInfo(unit)?.group !== "volume") {
     return { problem: "Enter a stock strength, a final strength and a total volume above zero." };
   }
@@ -550,6 +598,52 @@ export function docHash(id) {
   return `#doc/${encodeURIComponent(id)}`;
 }
 
+/**
+ * Whether `id` can name a record in a route: a short string with no control
+ * characters or surrounding spaces that docHash and parseRoute round-trip.
+ */
+export function isRouteId(id) {
+  if (typeof id !== "string" || !id || id.trim() !== id || id.length > MAX_ID_LENGTH || /[\u0000-\u001f\u007f-\u009f]/.test(id)) return false;
+  try {
+    return parseRoute(docHash(id)).id === id;
+  } catch {
+    return false; // an unpaired surrogate cannot be encoded
+  }
+}
+
+/** Records a desk tab's Back control remembers; older ones drop off. */
+export const MAX_TRAIL = 50;
+
+/**
+ * Reads the Back trail a reader keeps in its frame's history entry:
+ * [{id, title, scroll}], oldest first, at most MAX_TRAIL; anything malformed is dropped.
+ */
+export function readTrail(state) {
+  const trail = Array.isArray(state?.readerTrail) ? state.readerTrail : [];
+  return trail
+    .filter((entry) => typeof entry?.id === "string" && entry.id && typeof entry.title === "string")
+    .map(({ id, title, scroll }) => ({ id, title, scroll: Number.isFinite(scroll) && scroll > 0 ? scroll : 0 }))
+    .slice(-MAX_TRAIL);
+}
+
+/**
+ * The trail after the reader moves from `from` (the record shown, or null)
+ * to record `to` (null for a route that names no record): `from` is added
+ * when it is another record, and any entries for `to` at the end are dropped
+ * so Back never leads to the record already showing.
+ */
+export function followTrail(trail, from, to) {
+  const next = from && from.id !== to ? [...trail, from].slice(-MAX_TRAIL) : [...trail];
+  while (to !== null && next.at(-1)?.id === to) next.pop();
+  return next;
+}
+
+/** The Back control's accessible name: where it goes when that is known. */
+export function backLabel(trail) {
+  const last = trail.at(-1);
+  return last ? `Back to ${last.title}` : "Back";
+}
+
 /** Stable key for a line: position plus a content hash, so edited text drops its check. */
 export function lineKey(sectionIndex, lineIndex, text) {
   let hash = 0x811c9dc5;
@@ -620,6 +714,63 @@ export function searchDocuments(docs, query, limit = 50) {
     }
   }
   return { results: [...titles, ...texts], capped: false };
+}
+
+/**
+ * Validates a server search answer into {query, terms, hits, total, truncated},
+ * or returns null when it does not follow the contract at the top of this file.
+ * Only the first SEARCH_MAX_* hits, snippets, parts and characters are read
+ * and kept; dropping hits marks the answer truncated.
+ */
+export function normalizeSearchResults(json) {
+  const first = (list, n) => list.slice(0, n);
+  const part = (p) => typeof p?.text === "string" && typeof p.match === "boolean";
+  const snippet = (s) => Array.isArray(s) && first(s, SEARCH_MAX_PARTS).every(part);
+  const hit = (h) => isRouteId(h?.id) && typeof h.title === "string" && typeof h.kind === "string"
+    && Array.isArray(h.snippets) && first(h.snippets, SEARCH_MAX_SNIPPETS).every(snippet);
+  if (!json || typeof json.query !== "string" || !Array.isArray(json.hits)) return null;
+  if (!Number.isInteger(json.total) || json.total < json.hits.length || typeof json.truncated !== "boolean") return null;
+  const hits = first(json.hits, SEARCH_MAX_HITS);
+  if (!hits.every(hit)) return null;
+  return {
+    query: json.query,
+    terms: searchTerms(json.query),
+    hits: hits.map(({ id, title, kind, snippets }) => ({
+      id,
+      title: title || id,
+      kind,
+      snippets: first(snippets, SEARCH_MAX_SNIPPETS).map((parts) =>
+        first(parts, SEARCH_MAX_PARTS).map(({ text, match }) => ({ text: text.slice(0, SEARCH_MAX_PART_CHARS), match }))),
+    })),
+    total: json.total,
+    truncated: json.truncated || hits.length < json.hits.length,
+  };
+}
+
+/** What a search answer means: "show" its results, "fail" for a server error, else "fallback" to the reader's own search. */
+export function searchOutcome(status, json) {
+  if (status >= 500) return { action: "fail" };
+  const results = status === 200 ? normalizeSearchResults(json) : null;
+  return results ? { action: "show", results } : { action: "fallback" };
+}
+
+/** The terms a query searches for, as the server reads them: NFKC, lower case, split on whitespace. */
+export function searchTerms(query) {
+  return query.normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+/** Where a record first holds any of `terms`: {sectionIndex, lineIndex (-1 for a section title)}, or null. */
+export function firstMatch(doc, terms) {
+  const has = (text) => {
+    const folded = text.normalize("NFKC").toLowerCase();
+    return terms.some((term) => folded.includes(term));
+  };
+  for (const [sectionIndex, section] of (doc.sections || []).entries()) {
+    if (has(section.title)) return { sectionIndex, lineIndex: -1 };
+    const lineIndex = section.lines.findIndex(has);
+    if (lineIndex >= 0) return { sectionIndex, lineIndex };
+  }
+  return null;
 }
 
 function snippet(line, q, radius = 70) {
@@ -695,6 +846,63 @@ export function writeLinkedCollapsed(storage, collapsed) {
   try {
     if (collapsed) storage.setItem(LINKED_COLLAPSED_KEY, "true");
     else storage.removeItem(LINKED_COLLAPSED_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// --------------------------------------------------------------- outline
+
+/** Fewest sections that make an Outline worth showing. */
+export const OUTLINE_MIN_ENTRIES = 2;
+
+/**
+ * The open record's sections in reading order: each titled section (an
+ * entry's dated day, a protocol's Description, Materials, Steps or step
+ * heading) at level 0, then its heading lines at their heading level (1-3).
+ * Entry = {sectionIndex, lineIndex (-1 for the section title), title, level}.
+ */
+export function outlineEntries(doc) {
+  const entries = [];
+  for (const [si, section] of (doc?.sections || []).entries()) {
+    if (section.title.trim()) entries.push({ sectionIndex: si, lineIndex: -1, title: section.title.trim(), level: 0 });
+    let li = 0;
+    for (const block of section.blocks) {
+      const title = block.type === "text" && block.role === "heading" ? section.lines[li].trim() : "";
+      if (title) entries.push({ sectionIndex: si, lineIndex: li, title, level: block.level || 1 });
+      li += block.lineCount;
+    }
+  }
+  return entries;
+}
+
+/** Index of the entry being read: the last target whose top is at or above `line`; 0 above the first. */
+export function currentOutlineIndex(tops, line) {
+  let low = 0;
+  let high = tops.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (tops[mid] <= line) low = mid;
+    else high = mid - 1;
+  }
+  return low;
+}
+
+/** Reads whether the Outline is collapsed on this device; unavailable storage reads as expanded. */
+export function readOutlineCollapsed(storage) {
+  try {
+    return storage.getItem(OUTLINE_COLLAPSED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+/** Remembers the Outline state; returns false when storage is unavailable. */
+export function writeOutlineCollapsed(storage, collapsed) {
+  try {
+    if (collapsed) storage.setItem(OUTLINE_COLLAPSED_KEY, "true");
+    else storage.removeItem(OUTLINE_COLLAPSED_KEY);
     return true;
   } catch {
     return false;
@@ -777,7 +985,8 @@ fieldset input,fieldset select,fieldset button{font:inherit;min-height:28px}
 .pick-face{position:absolute;top:50%;left:6px;max-width:calc(100% - 28px);overflow:hidden;transform:translateY(-50%);white-space:nowrap;pointer-events:none}
 .calc-answer{margin-top:8px}.calc-answer p{margin:0}.calc-result{font-size:15px;font-weight:700}.calc-answer .calc-detail{margin-top:2px;font-size:13px}
 .calc-answer .calc-formula{margin-top:6px;padding-top:5px;border-top:1px solid #c0c0c0;color:#333;font-size:12px;line-height:1.45}
-.calc-formula:empty{display:none}.calc-problem,.calc-hint{color:#a00000;font-size:13px}
+.calc-formula:empty{display:none}.calc-problem,.calc-hint{color:#a00000;font-size:13px}.calc-hint.calc-note{color:#333}
+.calc-status{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (forced-colors:active){.pair .pick{flex:none}.pick select{-webkit-appearance:auto;appearance:auto;background:Field;color:FieldText}.pick-face{display:none}}
 output{font-weight:700}
 @media (max-width:600px){.window{margin:6px}.page{padding:12px 14px}}
@@ -812,14 +1021,15 @@ export const CALCULATOR_HTML = `<div class="calc-tabs" role="tablist" aria-label
 <label class="wide">Total volume<span class="pair"><input id="total-volume" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="500" aria-describedby="total-volume-hint"><span class="pick"><select id="total-unit" aria-label="Total volume unit"></select><span class="pick-face" aria-hidden="true"></span></span></span><span class="calc-hint" id="total-volume-hint" aria-hidden="true" hidden></span></label>
 </div>
 <div class="field calc-answer" id="stock-output" aria-live="polite"></div>
-</div>`;
+</div>
+<p class="calc-status" id="calc-status" role="status"></p>`;
 
 /** Script for saved files: the unit helpers and bindCalculator, scoped so nothing leaks. */
 function calculatorScript() {
   const helpers = [
-    unitInfo, familyLabel, scaleLabel, pow10, parseDecimal, decimalCommaHint, superscript, orderOf, rangeSide, readAmount,
+    unitInfo, familyLabel, scaleLabel, pow10, parseDecimal, localeDecimalComma, plainDecimal, superscript, orderOf, rangeSide, readAmount, commaReading,
     times, dividedBy, minus, roundSignificant, formatNumber, convert, conversion, readableUnit, dilutionFieldProblems,
-    stockDilution, defaultTargetUnit,
+    stockDilution, defaultTargetUnit, selectOnFocus,
   ];
   return [
     "(() => {",
@@ -835,6 +1045,42 @@ function calculatorScript() {
 }
 
 /**
+ * Selects a number field's whole text when it gains focus, by Tab, click or
+ * tap, so typing replaces it. WebKit moves the caret after the click that
+ * focused the field, so that click selects again once the event is over,
+ * unless the value changed or a key, press or blur reached the field first; a
+ * partial selection dragged by that press is kept, and a later press places
+ * the caret as usual.
+ */
+export function selectOnFocus(input) {
+  const selectAll = () => input.setSelectionRange(0, input.value.length);
+  const collapsedOrWhole = () => input.selectionStart === input.selectionEnd || input.selectionEnd - input.selectionStart === input.value.length;
+  let focusing = false;
+  let later = null; // the deferred select, dropped once a key, an edit, a press or a blur reaches the field
+  const cancel = () => {
+    clearTimeout(later);
+    later = null;
+  };
+  input.addEventListener("pointerdown", () => {
+    cancel();
+    focusing = input.ownerDocument.activeElement !== input;
+  });
+  for (const type of ["keydown", "input", "blur"]) input.addEventListener(type, cancel);
+  input.addEventListener("focus", selectAll);
+  input.addEventListener("click", () => {
+    if (focusing && collapsedOrWhole()) {
+      selectAll();
+      const value = input.value;
+      later = setTimeout(() => {
+        later = null;
+        if (input.value === value && input.ownerDocument.activeElement === input && collapsedOrWhole()) selectAll();
+      });
+    }
+    focusing = false;
+  });
+}
+
+/**
  * Wires CALCULATOR_HTML inside `doc`. It runs in the reader and inside saved
  * files, so it uses only the unit helpers that calculatorScript serializes.
  * Each picker is a native select whose closed face shows the short unit
@@ -845,6 +1091,11 @@ function bindCalculator(doc, { onTab } = {}) {
   const $ = (id) => doc.getElementById(id);
   const [family, value, from, to, totalUnit] = ["unit-family", "unit-value", "unit-from", "unit-to", "total-unit"].map($);
   const tabs = [$("calc-tab-convert"), $("calc-tab-stock")];
+  const numberFields = [...doc.querySelectorAll(".calc-panel input[inputmode=decimal]")];
+  // The field's own words: a label's leading text, before its controls and hint.
+  const fieldName = (input) => input.labels[0].firstChild.textContent.trim();
+  // How this viewer writes decimals decides an entry like "1,234"; see parseDecimal.
+  const options = { decimalComma: localeDecimalComma() };
   const unitsOf = (id) => UNIT_GROUPS.find((g) => g.id === id).units;
   const fill = (select, items) => select.replaceChildren(...items.map(([v, text]) => new Option(text, v)));
   const para = (className, text) => Object.assign(doc.createElement("p"), { className, textContent: text });
@@ -870,11 +1121,11 @@ function bindCalculator(doc, { onTab } = {}) {
     onTab?.();
   };
   const update = () => {
-    const converted = conversion(value.value, from.value, to.value);
+    const converted = conversion(value.value, from.value, to.value, options);
     $("unit-result").textContent = converted.problem ?? converted.result;
     writeLines($("unit-formula"), converted.formula ?? []);
     const strengths = [$("stock-strength"), $("final-strength"), $("total-volume")];
-    const answer = stockDilution(...strengths.map((input) => input.value), totalUnit.value);
+    const answer = stockDilution(...strengths.map((input) => input.value), totalUnit.value, options);
     if (answer.problem) {
       $("stock-output").replaceChildren(para("calc-problem", answer.problem));
     } else {
@@ -882,14 +1133,23 @@ function bindCalculator(doc, { onTab } = {}) {
       writeLines(formula, answer.formula, true);
       $("stock-output").replaceChildren(para("calc-result", answer.result), para("calc-detail", answer.detail), formula);
     }
-    // Every rejected entry gets its message beside the field and aria-invalid.
-    const problems = [readAmount(value.value).problem, ...dilutionFieldProblems(...strengths.map((input) => input.value))];
-    [value, ...strengths].forEach((input, i) => {
+    // Every rejected entry gets its message beside the field and aria-invalid;
+    // an entry holding a comma that reads as a number also says how it was read.
+    const strengthProblems = dilutionFieldProblems(...strengths.map((input) => input.value), options);
+    const problems = new Map([[value, readAmount(value.value, options).problem], ...strengths.map((input, i) => [input, strengthProblems[i]])]);
+    const readings = [];
+    for (const input of numberFields) {
+      const problem = problems.get(input);
+      const note = commaReading(input.value, options);
       const hint = $(`${input.id}-hint`);
-      hint.textContent = problems[i] ?? "";
-      hint.hidden = !problems[i];
-      input.setAttribute("aria-invalid", String(Boolean(problems[i])));
-    });
+      hint.textContent = problem && note ? `${problem}. ${note}` : problem ?? note ?? "";
+      hint.hidden = !problem && !note;
+      hint.classList.toggle("calc-note", !problem && Boolean(note));
+      if (problems.has(input)) input.setAttribute("aria-invalid", String(Boolean(problem)));
+      if (note) readings.push(`${fieldName(input)}: ${note}`);
+    }
+    const status = readings.join(". ");
+    if ($("calc-status").textContent !== status) $("calc-status").textContent = status;
     family.nextElementSibling.textContent = UNIT_GROUPS.find((g) => g.id === family.value).symbol;
     for (const select of [from, to, totalUnit]) select.nextElementSibling.textContent = select.value;
   };
@@ -907,9 +1167,8 @@ function bindCalculator(doc, { onTab } = {}) {
     [from.value, to.value] = [to.value, from.value];
     update();
   });
-  for (const input of [value, from, to, $("stock-strength"), $("final-strength"), $("total-volume"), totalUnit]) {
-    input.addEventListener("input", update);
-  }
+  for (const input of new Set([...numberFields, from, to, totalUnit])) input.addEventListener("input", update);
+  numberFields.forEach(selectOnFocus);
   tabs.forEach((tab, i) => {
     tab.addEventListener("click", () => showTab(tab, false));
     tab.addEventListener("keydown", (event) => {
@@ -1028,6 +1287,41 @@ ${doc.sections?.some(section => section.blocks?.some(block => block.rawGrid)) ? 
 
 class NotFoundError extends Error {}
 
+/**
+ * A search result link to record `docId`. Choosing it calls `open(event,
+ * target)` with the link's `resultTarget`, which starts as `target` and
+ * which showResults may replace.
+ */
+export function resultLink(docId, target, open, ...children) {
+  const link = el("a", { href: docHash(docId), className: "result-link", "data-doc": docId }, ...children);
+  link.resultTarget = target;
+  link.addEventListener("click", (event) => open(event, link.resultTarget));
+  return link;
+}
+
+/**
+ * Shows `heading` and resultLink `links` in `view` ({heading, list, search}
+ * elements). A list that would look the same keeps its nodes, so focus stays
+ * and nothing is announced again, and its links take the new targets. A new
+ * list keeps keyboard focus on the result for the same record, else on the
+ * first result, else on the search field.
+ */
+export function showResults(view, heading, links) {
+  const rows = links.map((link) => el("li", {}, link));
+  if (view.heading.textContent === heading && view.list.innerHTML === rows.map((row) => row.outerHTML).join("")) {
+    [...view.list.children].forEach((row, i) => (row.firstElementChild.resultTarget = links[i].resultTarget));
+    return;
+  }
+  const focused = view.list.contains(document.activeElement) ? document.activeElement.closest(".result-link") : null;
+  view.heading.textContent = heading;
+  const list = document.createDocumentFragment();
+  for (const row of rows) list.append(row);
+  view.list.replaceChildren(list);
+  if (!focused) return;
+  const same = links.find((link) => link.dataset.doc === focused.dataset.doc);
+  (same ?? links[0] ?? view.search).focus();
+}
+
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) {
@@ -1061,11 +1355,15 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
   const ui = {
     reader: $("reader"),
     windowTitle: $("window-title"),
+    back: $("back"),
     libraryToggle: $("library-toggle"),
     library: $("library"),
     linked: $("linked"),
     linkedToggle: $("linked-toggle"),
     linkedList: $("linked-list"),
+    outline: $("outline"),
+    outlineToggle: $("outline-toggle"),
+    outlineList: $("outline-list"),
     docList: $("doc-list"),
     libraryMessage: $("library-message"),
     search: $("search"),
@@ -1097,8 +1395,16 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     target: null,
     libraryState: "pending", // "pending" | "loaded" | "failed"; see savedRecords.
     sheets: new Map(),
+    serverSearch: true, // false once the server answers that it has no search route
+    searchTimer: 0,
+    searchAbort: null,
+    found: null, // {query, action, results?}: the server's answer for `query`
     unitsOpener: null,
     calculator: null,
+    trail: readTrail(history.state), // Back, inside a desk tab; see followTrail.
+    outline: [], // [{entry, button, target}] for the open record
+    outlinePinned: null, // the chosen outline item, current while its section is in view
+    returning: null, // the trail entry Back is returning to
   };
 
   // ---- data
@@ -1152,6 +1458,8 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     const { signal } = state.abort;
     closeLibraryDrawer();
     let r = parseRoute(location.hash);
+    const returning = state.returning;
+    state.returning = null;
     if (r.type === "files") {
       location.replace(EXPLORER_URL);
       return;
@@ -1162,9 +1470,11 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
         showMessage("No document selected", "Pick a document from the library, or open Files.");
         return;
       }
-      history.replaceState(null, "", docHash(first.id));
+      history.replaceState(history.state, "", docHash(first.id));
       r = { type: "doc", id: first.id };
     }
+    const from = state.current && returning?.id !== r.id ? { id: state.current.id, title: state.current.title, scroll: ui.doc.scrollTop } : null;
+    setTrail(followTrail(state.trail, from, r.type === "doc" ? r.id : null));
     if (r.type === "unknown") {
       showNotFound(location.hash);
       return;
@@ -1174,11 +1484,34 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
       const doc = await getDocument(r.id, signal);
       if (token !== state.nav) return;
       renderDocument(doc);
+      if (returning) ui.doc.scrollTop = returning.scroll;
     } catch (error) {
       if (token !== state.nav || error.name === "AbortError") return;
       if (error instanceof NotFoundError) showNotFound(r.id);
       else showMessage("Could not open this document", error.message, false, () => route());
     }
+  }
+
+  // ---- back
+
+  /** Stores the trail in this frame's history entry and updates the Back control. */
+  function setTrail(trail) {
+    state.trail = trail;
+    history.replaceState({ ...history.state, readerTrail: trail }, "", location.href);
+    const label = backLabel(trail);
+    ui.back.disabled = trail.length === 0;
+    ui.back.setAttribute("aria-label", label);
+    ui.back.title = label;
+  }
+
+  /** Returns this tab to the record it showed before, at the place it was left. */
+  function goBack() {
+    const entry = state.trail.at(-1);
+    if (!entry) return;
+    state.returning = entry;
+    setTrail(state.trail.slice(0, -1));
+    if (ui.back.disabled) ui.doc.focus({ preventScroll: true });
+    location.replace(docHash(entry.id));
   }
 
   // ---- library + search
@@ -1209,37 +1542,94 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     const q = state.query.trim();
     ui.results.hidden = q.length < 2;
     if (ui.results.hidden) return;
+    const answer = state.found?.query === q ? state.found : null;
+    if (answer?.action === "show") renderServerResults(answer.results);
+    else renderLocalResults(q, answer?.action === "fail");
+  }
+
+  const resultsView = { heading: ui.resultsHeading, list: ui.resultList, search: ui.search };
+
+  /** Every saved record's hits from the server: title, kind and snippets with their matches marked. */
+  function renderServerResults({ hits, total, truncated, terms }) {
+    const count = (n) => (n === 1 ? "1 match" : `${n} matches`);
+    const heading = !total ? "No matches" : truncated ? `${count(total)}, first ${hits.length} shown` : count(total);
+    showResults(resultsView, heading, hits.map((hit) => {
+      const title = el("span", { className: "result-where" });
+      appendHighlighted(title, hit.title, state.query);
+      const snippets = hit.snippets.map((parts) =>
+        el("span", { className: "result-text" }, ...parts.map(({ text, match }) => (match ? el("mark", { text }) : text))));
+      const target = { docId: hit.id, sectionIndex: -1, lineIndex: -1, terms };
+      return resultLink(hit.id, target, openResult, title, el("span", { className: "result-kind", text: hit.kind || "Document" }), ...snippets);
+    }));
+  }
+
+  /** Titles and the text of loaded records; `failed` says the server's search failed. */
+  function renderLocalResults(q, failed) {
     const { results, capped } = searchDocuments(searchCorpus([...state.cache.values()], state.headers), q);
-    ui.resultsHeading.textContent = !results.length ? "No matches" : results.length === 1 ? "1 match" : `${results.length}${capped ? "+" : ""} matches`;
-    ui.resultList.replaceChildren(
-      ...results.map((result) => {
-        // Title hits show the highlighted title and kind; text hits show where they are.
-        const isTitle = result.sectionIndex < 0;
-        const section = isTitle ? "" : state.cache.get(result.docId).sections[result.sectionIndex].title;
-        const text = el("span", { className: isTitle ? "result-where" : "result-text" });
-        appendHighlighted(text, result.text, q);
-        const label = isTitle ? result.docKind || "Document" : [result.docTitle, section].filter(Boolean).join(" › ");
-        const link = el(
-          "a",
-          { href: docHash(result.docId), className: "result-link" },
-          isTitle ? text : el("span", { className: "result-where", text: label }),
-          isTitle ? el("span", { className: "result-kind", text: label }) : text,
-        );
-        link.addEventListener("click", (event) => {
-          state.target = result;
-          if (state.current?.id === result.docId) {
-            event.preventDefault();
-            closeLibraryDrawer();
-            revealTarget();
-          }
-        });
-        return el("li", {}, link);
-      }),
-    );
+    const heading = !results.length ? "No matches" : results.length === 1 ? "1 match" : `${results.length}${capped ? "+" : ""} matches`;
+    const shown = failed ? `Search of all records failed. ${results.length ? `${heading} in titles and opened records` : "Titles and opened records: no matches"}` : heading;
+    showResults(resultsView, shown, results.map((result) => {
+      // Title hits show the highlighted title and kind; text hits show where they are.
+      const isTitle = result.sectionIndex < 0;
+      const section = isTitle ? "" : state.cache.get(result.docId).sections[result.sectionIndex].title;
+      const text = el("span", { className: isTitle ? "result-where" : "result-text" });
+      appendHighlighted(text, result.text, q);
+      const label = isTitle ? result.docKind || "Document" : [result.docTitle, section].filter(Boolean).join(" › ");
+      return resultLink(
+        result.docId,
+        result,
+        openResult,
+        isTitle ? text : el("span", { className: "result-where", text: label }),
+        isTitle ? el("span", { className: "result-kind", text: label }) : text,
+      );
+    }));
+  }
+
+  /** Opens a result at its place; one in the open record is revealed without navigating. */
+  function openResult(event, target) {
+    state.target = target;
+    if (state.current?.id === target.docId) {
+      event.preventDefault();
+      closeLibraryDrawer();
+      revealTarget();
+    }
+  }
+
+  /** Asks the server to search every record after a pause, superseding any earlier request. */
+  function queueServerSearch() {
+    clearTimeout(state.searchTimer);
+    state.searchAbort?.abort();
+    state.searchAbort = null;
+    const q = state.query.trim();
+    if (!state.serverSearch || q.length < 2 || state.found?.query === q) return;
+    state.searchTimer = setTimeout(() => serverSearch(q), SEARCH_DELAY_MS);
+  }
+
+  async function serverSearch(q) {
+    const controller = new AbortController();
+    state.searchAbort = controller;
+    let outcome;
+    try {
+      const response = await fetchImpl(API.search(q), { signal: controller.signal, headers: { Accept: "application/json" } });
+      if (response.status === 404) state.serverSearch = false; // an older server without the route
+      outcome = searchOutcome(response.status, response.status === 200 ? await response.json() : null);
+    } catch {
+      outcome = { action: "fallback" }; // offline, aborted or not JSON
+    }
+    if (controller !== state.searchAbort || state.query.trim() !== q) return; // a later query superseded this one
+    state.searchAbort = null;
+    state.found = { query: q, ...outcome };
+    try {
+      renderResults();
+    } catch {
+      state.found = { query: q, action: "fallback" }; // an answer that cannot be shown is treated as no answer
+      renderResults();
+    }
   }
 
   function onSearch() {
     state.query = ui.search.value;
+    queueServerSearch();
     renderResults();
     if (state.query.trim().length >= 2) openLibraryDrawer(false);
     if (state.current) renderBody(state.current);
@@ -1284,6 +1674,71 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
   function setLinkedCollapsed(collapsed) {
     ui.linkedToggle.setAttribute("aria-expanded", String(!collapsed));
     ui.linkedList.hidden = collapsed;
+  }
+
+  // ---- outline
+
+  /** Lists the open record's sections, or hides the Outline when it has fewer than two. */
+  function renderOutline(doc) {
+    const entries = doc ? outlineEntries(doc) : [];
+    ui.outline.hidden = entries.length < OUTLINE_MIN_ENTRIES;
+    state.outline = ui.outline.hidden ? [] : entries.map((entry, i) => {
+      const button = el("button", { type: "button", className: "outline-link", "data-level": String(entry.level), title: entry.title },
+        el("span", { className: "outline-text", text: entry.title }));
+      button.addEventListener("click", () => goToOutline(i));
+      return { entry, button, target: null };
+    });
+    state.outlinePinned = null;
+    ui.outlineList.replaceChildren(...state.outline.map(({ button }) => el("li", {}, button)));
+  }
+
+  /** Finds each outline item's place in the rendered document; runs after every body render. */
+  function placeOutline() {
+    const sections = ui.doc.querySelectorAll(".doc-section");
+    for (const item of state.outline) {
+      const section = sections[item.entry.sectionIndex];
+      item.target = item.entry.lineIndex < 0 ? section?.querySelector(".section-title") : section?.querySelector(`[data-line="${item.entry.lineIndex}"]`);
+    }
+    markOutline();
+  }
+
+  /** Scrolls a section into view and focuses it; the phone drawer closes first. */
+  function goToOutline(i) {
+    const { target } = state.outline[i];
+    if (!target) return;
+    closeLibraryDrawer();
+    target.tabIndex = -1;
+    target.scrollIntoView({ block: "start" });
+    target.focus({ preventScroll: true });
+    state.outlinePinned = i;
+    markOutline();
+  }
+
+  /** Marks the item for the section being read, and keeps it in view inside the list. */
+  function markOutline() {
+    if (!state.outline.length) return;
+    const top = ui.doc.getBoundingClientRect().top;
+    const pinned = state.outline[state.outlinePinned]?.target?.getBoundingClientRect();
+    if (!pinned || pinned.bottom < top || pinned.top > top + ui.doc.clientHeight) state.outlinePinned = null;
+    // The section at the reading line near the top; at the very end, the last one in view.
+    const atEnd = ui.doc.scrollTop + ui.doc.clientHeight >= ui.doc.scrollHeight - 1;
+    const line = atEnd ? ui.doc.clientHeight - 1 : 48;
+    const placed = state.outline.filter((item) => item.target);
+    const index = state.outlinePinned ?? state.outline.indexOf(placed[currentOutlineIndex(placed.map((item) => item.target.getBoundingClientRect().top - top), line)]);
+    state.outline.forEach(({ button }, i) => {
+      if (i === index) button.setAttribute("aria-current", "location");
+      else button.removeAttribute("aria-current");
+    });
+    const button = state.outline[index]?.button;
+    const list = ui.outlineList;
+    if (!button || list.hidden) return;
+    if (button.offsetTop < list.scrollTop) list.scrollTop = button.offsetTop;
+    else if (button.offsetTop + button.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = button.offsetTop + button.offsetHeight - list.clientHeight;
+  }
+
+  function setOutlineCollapsed(collapsed) {
+    ui.outlineToggle.setAttribute("aria-expanded", String(!collapsed));
+    ui.outlineList.hidden = collapsed;
   }
 
   // ---- document view
@@ -1338,6 +1793,7 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     ui.statusUpdated.textContent = doc ? metaText(doc) : "";
     renderLibrary();
     renderLinked(doc);
+    renderOutline(doc);
   }
 
   function renderDocument(doc) {
@@ -1380,6 +1836,7 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     const empty = doc.sections.length === 0 ? el("p", { className: "message", text: "This document has no saved text." }) : null;
     ui.doc.replaceChildren(...[header, ...sections, empty].filter(Boolean));
     updateProgressStatus();
+    placeOutline();
   }
 
   /**
@@ -1528,6 +1985,7 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     state.target = null;
     if (!t || !state.current) return;
     let node = null;
+    if (t.terms) Object.assign(t, firstMatch(state.current, t.terms) ?? {});
     if (t.sectionIndex >= 0) {
       const section = ui.doc.querySelectorAll(".doc-section")[t.sectionIndex];
       node = t.lineIndex >= 0 ? section?.querySelector(`[data-line="${t.lineIndex}"]`) : section;
@@ -1621,6 +2079,10 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
   // ---- wiring
 
   function bind() {
+    // The desk tab's own Back; on its own page the browser's Back serves.
+    ui.back.hidden = !root.documentElement.classList.contains("desk-embedded");
+    ui.back.addEventListener("click", goBack);
+    setTrail(state.trail);
     ui.calculator.innerHTML = CALCULATOR_HTML; // A constant: no document text is parsed as HTML.
     state.calculator = bindCalculator(root, { onTab: () => !ui.units.hidden && revealOpener(state.unitsOpener) });
     ui.unitsToggle.addEventListener("click", () => (ui.units.hidden ? openUnits(ui.unitsToggle) : closeUnits()));
@@ -1631,6 +2093,22 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
       setLinkedCollapsed(collapsed);
       writeLinkedCollapsed(storage, collapsed);
     });
+    setOutlineCollapsed(readOutlineCollapsed(storage));
+    ui.outlineToggle.addEventListener("click", () => {
+      const collapsed = ui.outlineToggle.getAttribute("aria-expanded") === "true";
+      setOutlineCollapsed(collapsed);
+      writeOutlineCollapsed(storage, collapsed);
+      markOutline();
+    });
+    let marking = false;
+    ui.doc.addEventListener("scroll", () => {
+      if (marking) return;
+      marking = true;
+      requestAnimationFrame(() => {
+        marking = false;
+        markOutline();
+      });
+    }, { passive: true });
     ui.libraryToggle.addEventListener("click", () =>
       ui.reader.classList.contains("library-open") ? closeLibraryDrawer() : openLibraryDrawer(true),
     );

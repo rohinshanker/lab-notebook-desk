@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from catalog import Catalog
 from desk import Desk, make_handler
+from records import store_record
 from tools.benchling_session import session_name
 from workspace import setup_workspace
 
@@ -39,6 +41,36 @@ def serve(workspace, config):
         finally:
             server.shutdown()
             thread.join()
+
+
+def text(words, header=None, link=None):
+    """A note part; `link` = (linked words, record URL path)."""
+    part = {"type": "text", "text": words}
+    if header:
+        part["headerType"] = header
+    if link:
+        start = words.index(link[0])
+        part["formats"] = {"link": [{"start": start, "end": start + len(link[0]),
+                                     "data": {"url": "https://desk-smoke.benchling.com" + link[1]}}]}
+    return part
+
+
+def reader_records():
+    """Invented records for the reader checks: a diary with dated days and headings, and a long protocol that links to it."""
+    diary = {"id": "etr_DemoLog", "name": "Bench diary", "folder": {"api_identifier": "lib_Demo"},
+             "editURL": "/member/f/etr_DemoLog-diary/edit", "entryDays": [
+                 {"date": "2026-02-01", "title": "Setup", "note": {"noteParts": [
+                     text("Plan the week"), text("Harvest", "header_2"), text("Band at 3 kb observed"),
+                     text("Method in Assay protocol", link=("Assay protocol", "/member/f/prt_DemoAssay-assay/edit"))]}},
+                 {"date": "2026-02-02", "title": "Growth", "note": {"noteParts": [
+                     text("Plates", "header_2"), *(text(f"Plate {n} counted") for n in range(1, 30))]}},
+                 {"date": "2026-02-03", "note": {"noteParts": [text("Stored at 4 °C"), text("Bench wiped down")]}}]}
+    link = "Record results in Bench diary"
+    protocol = {"id": "prt_DemoAssay", "name": "Assay protocol", "folder": {"api_identifier": "lib_Demo"},
+                "editURL": "/member/f/prt_DemoAssay-assay/edit",
+                "steps": [*({"text": f"Mix tube {n}", "level": "STEP"} for n in range(1, 40)),
+                          {"text": link, "level": "STEP", "formats": text(link, link=("Bench diary", "/member/f/etr_DemoLog-diary/edit"))["formats"]}]}
+    return diary, protocol
 
 
 def check(workspace):
@@ -154,6 +186,15 @@ def check(workspace):
                 script = f"page => ({reorder_test})(page, {json.dumps(local)}, {json.dumps(part)})"
                 if run(*cli, "--raw", "run-code", script, cwd=workspace, timeout=110).strip().strip('"') != "ok":
                     raise RuntimeError(f"Tab reorder checks did not finish: {part}")
+            # The reader checks add records, so they run last; the catalog rescans after its two-second recheck.
+            for record in reader_records():
+                store_record(workspace / "snapshots", config["project_id"], record)
+            time.sleep(2.1)
+            reader_test = (ROOT / "tests/reader-browser.js").read_text(encoding="utf-8")
+            for part in ("calculator", "back", "outline", "search"):
+                script = f"page => ({reader_test})(page, {json.dumps(local)}, {json.dumps(part)})"
+                if run(*cli, "--raw", "run-code", script, cwd=workspace, timeout=110).strip().strip('"') != "ok":
+                    raise RuntimeError(f"Reader checks did not finish: {part}")
             for width in (1280, 375):
                 png = (workspace / f"download-{width}.png").read_bytes()
                 if png[:16] != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" or min(struct.unpack(">II", png[16:24])) < 400:
@@ -165,4 +206,4 @@ def check(workspace):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as scratch:
         check(Path(scratch))
-    print("Synthetic authenticated pull, idempotent refresh, reader at four widths and icon gallery passed. Figure Creator passed desktop and phone PNG export checks. Desk shell checks passed at four widths. Tab overflow checks passed at seven widths. Tab reorder checks passed by mouse, keyboard and touch.")
+    print("Synthetic authenticated pull, idempotent refresh, reader at four widths and icon gallery passed. Figure Creator passed desktop and phone PNG export checks. Desk shell checks passed at four widths. Tab overflow checks passed at seven widths. Tab reorder checks passed by mouse, keyboard and touch. Reader checks passed for the calculator, Back, Outline and search.")

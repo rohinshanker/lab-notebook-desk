@@ -2,115 +2,819 @@
  "field": [
   {
    "value": "500",
-   "problem": null
+   "decimalComma": false,
+   "problem": null,
+   "reading": null
+  },
+  {
+   "value": "500",
+   "decimalComma": true,
+   "problem": null,
+   "reading": null
   },
   {
    "value": "1,000.5",
-   "problem": null
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 1000.5"
+  },
+  {
+   "value": "1,000.5",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 1000.5"
   },
   {
    "value": ".5",
-   "problem": null
+   "decimalComma": false,
+   "problem": null,
+   "reading": null
+  },
+  {
+   "value": ".5",
+   "decimalComma": true,
+   "problem": null,
+   "reading": null
   },
   {
    "value": "5.",
-   "problem": null
+   "decimalComma": false,
+   "problem": null,
+   "reading": null
+  },
+  {
+   "value": "5.",
+   "decimalComma": true,
+   "problem": null,
+   "reading": null
   },
   {
    "value": "-0.75",
-   "problem": null
+   "decimalComma": false,
+   "problem": null,
+   "reading": null
+  },
+  {
+   "value": "-0.75",
+   "decimalComma": true,
+   "problem": null,
+   "reading": null
   },
   {
    "value": "0",
-   "problem": null
+   "decimalComma": false,
+   "problem": null,
+   "reading": null
+  },
+  {
+   "value": "0",
+   "decimalComma": true,
+   "problem": null,
+   "reading": null
   },
   {
    "value": "0e-99999",
-   "problem": null
+   "decimalComma": false,
+   "problem": null,
+   "reading": null
+  },
+  {
+   "value": "0e-99999",
+   "decimalComma": true,
+   "problem": null,
+   "reading": null
   },
   {
    "value": "1e15",
-   "problem": null
+   "decimalComma": false,
+   "problem": null,
+   "reading": null
+  },
+  {
+   "value": "1e15",
+   "decimalComma": true,
+   "problem": null,
+   "reading": null
   },
   {
    "value": "-1e15",
-   "problem": null
+   "decimalComma": false,
+   "problem": null,
+   "reading": null
+  },
+  {
+   "value": "-1e15",
+   "decimalComma": true,
+   "problem": null,
+   "reading": null
   },
   {
    "value": "1e-15",
-   "problem": null
+   "decimalComma": false,
+   "problem": null,
+   "reading": null
+  },
+  {
+   "value": "1e-15",
+   "decimalComma": true,
+   "problem": null,
+   "reading": null
   },
   {
    "value": "1.000000000000001e15",
-   "problem": "Too large: use at most 10¹⁵"
+   "decimalComma": false,
+   "problem": "Too large: use at most 10¹⁵",
+   "reading": null
+  },
+  {
+   "value": "1.000000000000001e15",
+   "decimalComma": true,
+   "problem": "Too large: use at most 10¹⁵",
+   "reading": null
   },
   {
    "value": "9.99999999999999e-16",
-   "problem": "Too small: use at least 10⁻¹⁵"
+   "decimalComma": false,
+   "problem": "Too small: use at least 10⁻¹⁵",
+   "reading": null
+  },
+  {
+   "value": "9.99999999999999e-16",
+   "decimalComma": true,
+   "problem": "Too small: use at least 10⁻¹⁵",
+   "reading": null
   },
   {
    "value": "1e308",
-   "problem": "Too large: use at most 10¹⁵"
+   "decimalComma": false,
+   "problem": "Too large: use at most 10¹⁵",
+   "reading": null
+  },
+  {
+   "value": "1e308",
+   "decimalComma": true,
+   "problem": "Too large: use at most 10¹⁵",
+   "reading": null
   },
   {
    "value": "1e-99999",
-   "problem": "Too small: use at least 10⁻¹⁵"
+   "decimalComma": false,
+   "problem": "Too small: use at least 10⁻¹⁵",
+   "reading": null
+  },
+  {
+   "value": "1e-99999",
+   "decimalComma": true,
+   "problem": "Too small: use at least 10⁻¹⁵",
+   "reading": null
   },
   {
    "value": "5e-324",
-   "problem": "Too small: use at least 10⁻¹⁵"
+   "decimalComma": false,
+   "problem": "Too small: use at least 10⁻¹⁵",
+   "reading": null
+  },
+  {
+   "value": "5e-324",
+   "decimalComma": true,
+   "problem": "Too small: use at least 10⁻¹⁵",
+   "reading": null
   },
   {
    "value": "1.5.2",
-   "problem": "Enter a number like 2.5 or 1e-3"
+   "decimalComma": false,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1.5.2",
+   "decimalComma": true,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
   },
   {
    "value": "٥",
-   "problem": "Enter a number like 2.5 or 1e-3"
+   "decimalComma": false,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "٥",
+   "decimalComma": true,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
   },
   {
    "value": "1,5",
-   "problem": "Use a point for decimals: 1.5"
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 1.5"
+  },
+  {
+   "value": "1,5",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 1.5"
   },
   {
    "value": "e5",
-   "problem": "Enter a number like 2.5 or 1e-3"
+   "decimalComma": false,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "e5",
+   "decimalComma": true,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
   },
   {
    "value": "abc",
-   "problem": "Enter a number like 2.5 or 1e-3"
+   "decimalComma": false,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "abc",
+   "decimalComma": true,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
   },
   {
    "value": "",
-   "problem": null
+   "decimalComma": false,
+   "problem": null,
+   "reading": null
+  },
+  {
+   "value": "",
+   "decimalComma": true,
+   "problem": null,
+   "reading": null
+  },
+  {
+   "value": "12,345,678",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 12345678"
+  },
+  {
+   "value": "12,345,678",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 12345678"
+  },
+  {
+   "value": "1,000e3",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 1000000"
+  },
+  {
+   "value": "1,000e3",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 1000"
+  },
+  {
+   "value": "1,000,000",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 1000000"
+  },
+  {
+   "value": "1,000,000",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 1000000"
+  },
+  {
+   "value": "1,000,000,000,000,000",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 1000000000000000"
+  },
+  {
+   "value": "1,000,000,000,000,000",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 1000000000000000"
+  },
+  {
+   "value": "0,123,456",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 123456"
+  },
+  {
+   "value": "0,123,456",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 123456"
+  },
+  {
+   "value": "0,25",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 0.25"
+  },
+  {
+   "value": "0,25",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 0.25"
+  },
+  {
+   "value": "12,5",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 12.5"
+  },
+  {
+   "value": "12,5",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 12.5"
+  },
+  {
+   "value": "1,50",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 1.5"
+  },
+  {
+   "value": "1,50",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 1.5"
+  },
+  {
+   "value": "1,2345",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 1.2345"
+  },
+  {
+   "value": "1,2345",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 1.2345"
+  },
+  {
+   "value": "1234,5",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 1234.5"
+  },
+  {
+   "value": "1234,5",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 1234.5"
+  },
+  {
+   "value": "1,5e-3",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 0.0015"
+  },
+  {
+   "value": "1,5e-3",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 0.0015"
+  },
+  {
+   "value": " -0,25 ",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as -0.25"
+  },
+  {
+   "value": " -0,25 ",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as -0.25"
+  },
+  {
+   "value": "1,234",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 1234"
+  },
+  {
+   "value": "1,234",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 1.234"
+  },
+  {
+   "value": "12,345",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 12345"
+  },
+  {
+   "value": "12,345",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 12.345"
+  },
+  {
+   "value": "123,456",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 123456"
+  },
+  {
+   "value": "123,456",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 123.456"
+  },
+  {
+   "value": "-1,234",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as -1234"
+  },
+  {
+   "value": "-1,234",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as -1.234"
+  },
+  {
+   "value": "1,000",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 1000"
+  },
+  {
+   "value": "1,000",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 1"
+  },
+  {
+   "value": "0,123",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 0.123"
+  },
+  {
+   "value": "0,123",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 0.123"
+  },
+  {
+   "value": "00,123",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 0.123"
+  },
+  {
+   "value": "00,123",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 0.123"
+  },
+  {
+   "value": "-0,123",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as -0.123"
+  },
+  {
+   "value": "-0,123",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as -0.123"
+  },
+  {
+   "value": ",5",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 0.5"
+  },
+  {
+   "value": ",5",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 0.5"
+  },
+  {
+   "value": "5,",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 5"
+  },
+  {
+   "value": "5,",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 5"
+  },
+  {
+   "value": "-,5e3",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as -500"
+  },
+  {
+   "value": "-,5e3",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as -500"
+  },
+  {
+   "value": "12,5E-3",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 0.0125"
+  },
+  {
+   "value": "12,5E-3",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 0.0125"
+  },
+  {
+   "value": "1.234,5",
+   "decimalComma": false,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1.234,5",
+   "decimalComma": true,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1,234.5",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 1234.5"
+  },
+  {
+   "value": "1,234.5",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 1234.5"
+  },
+  {
+   "value": "1,2,3",
+   "decimalComma": false,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1,2,3",
+   "decimalComma": true,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1,23,456",
+   "decimalComma": false,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1,23,456",
+   "decimalComma": true,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1234,567",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 1234.567"
+  },
+  {
+   "value": "1234,567",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 1234.567"
+  },
+  {
+   "value": ",123",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 0.123"
+  },
+  {
+   "value": ",123",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 0.123"
+  },
+  {
+   "value": ",",
+   "decimalComma": false,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": ",",
+   "decimalComma": true,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1,,5",
+   "decimalComma": false,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1,,5",
+   "decimalComma": true,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1.5,",
+   "decimalComma": false,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1.5,",
+   "decimalComma": true,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1,5.",
+   "decimalComma": false,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1,5.",
+   "decimalComma": true,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "+1,5",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 1.5"
+  },
+  {
+   "value": "+1,5",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 1.5"
+  },
+  {
+   "value": "1,5e",
+   "decimalComma": false,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1,5e",
+   "decimalComma": true,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1٫5",
+   "decimalComma": false,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "1٫5",
+   "decimalComma": true,
+   "problem": "Enter a number like 2.5 or 1e-3",
+   "reading": null
+  },
+  {
+   "value": "0,000000000000001",
+   "decimalComma": false,
+   "problem": null,
+   "reading": "Read as 0.000000000000001"
+  },
+  {
+   "value": "0,000000000000001",
+   "decimalComma": true,
+   "problem": null,
+   "reading": "Read as 0.000000000000001"
+  },
+  {
+   "value": "0,0000000000000009",
+   "decimalComma": false,
+   "problem": "Too small: use at least 10⁻¹⁵",
+   "reading": null
+  },
+  {
+   "value": "0,0000000000000009",
+   "decimalComma": true,
+   "problem": "Too small: use at least 10⁻¹⁵",
+   "reading": null
+  },
+  {
+   "value": "1,000,000,000,000,001",
+   "decimalComma": false,
+   "problem": "Too large: use at most 10¹⁵",
+   "reading": null
+  },
+  {
+   "value": "1,000,000,000,000,001",
+   "decimalComma": true,
+   "problem": "Too large: use at most 10¹⁵",
+   "reading": null
   },
   {
    "value": "1.00000000000000000000000000000000000001",
-   "problem": null
+   "decimalComma": false,
+   "problem": null,
+   "reading": null
+  },
+  {
+   "value": "1.00000000000000000000000000000000000001",
+   "decimalComma": true,
+   "problem": null,
+   "reading": null
   },
   {
    "value": "1.000000000000000000000000000000000000001",
-   "problem": "Too long: use at most 40 characters"
+   "decimalComma": false,
+   "problem": "Too long: use at most 40 characters",
+   "reading": null
+  },
+  {
+   "value": "1.000000000000000000000000000000000000001",
+   "decimalComma": true,
+   "problem": "Too long: use at most 40 characters",
+   "reading": null
   },
   {
    "value": "1000000000000000.00000000000000000000001",
-   "problem": "Too large: use at most 10¹⁵"
+   "decimalComma": false,
+   "problem": "Too large: use at most 10¹⁵",
+   "reading": null
+  },
+  {
+   "value": "1000000000000000.00000000000000000000001",
+   "decimalComma": true,
+   "problem": "Too large: use at most 10¹⁵",
+   "reading": null
   },
   {
    "value": "                                                  5",
-   "problem": null
+   "decimalComma": false,
+   "problem": null,
+   "reading": null
+  },
+  {
+   "value": "                                                  5",
+   "decimalComma": true,
+   "problem": null,
+   "reading": null
   },
   {
    "value": "1e-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
-   "problem": "Too long: use at most 40 characters"
+   "decimalComma": false,
+   "problem": "Too long: use at most 40 characters",
+   "reading": null
+  },
+  {
+   "value": "1e-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+   "decimalComma": true,
+   "problem": "Too long: use at most 40 characters",
+   "reading": null
   },
   {
    "value": "1e9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
-   "problem": "Too long: use at most 40 characters"
+   "decimalComma": false,
+   "problem": "Too long: use at most 40 characters",
+   "reading": null
+  },
+  {
+   "value": "1e9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+   "decimalComma": true,
+   "problem": "Too long: use at most 40 characters",
+   "reading": null
   },
   {
    "value": "0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
-   "problem": "Too long: use at most 40 characters"
+   "decimalComma": false,
+   "problem": "Too long: use at most 40 characters",
+   "reading": null
+  },
+  {
+   "value": "0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+   "decimalComma": true,
+   "problem": "Too long: use at most 40 characters",
+   "reading": null
   }
  ],
  "convert": [
@@ -120,6 +824,7 @@
    "to": "nL",
    "result": "1 nL",
    "formula": [
+    "1 nL = 1 nL",
     "Same unit, nothing to convert."
    ]
   },
@@ -129,6 +834,7 @@
    "to": "nL",
    "result": "500 nL",
    "formula": [
+    "500 nL = 500 nL",
     "Same unit, nothing to convert."
    ]
   },
@@ -138,6 +844,7 @@
    "to": "nL",
    "result": "2.5 nL",
    "formula": [
+    "2.5 nL = 2.5 nL",
     "Same unit, nothing to convert."
    ]
   },
@@ -147,6 +854,7 @@
    "to": "nL",
    "result": "0.001234 nL",
    "formula": [
+    "0.001234 nL = 0.001234 nL",
     "Same unit, nothing to convert."
    ]
   },
@@ -156,6 +864,7 @@
    "to": "nL",
    "result": "123,456,789 nL",
    "formula": [
+    "123,456,789 nL = 123,456,789 nL",
     "Same unit, nothing to convert."
    ]
   },
@@ -165,6 +874,7 @@
    "to": "nL",
    "result": "-0.75 nL",
    "formula": [
+    "-0.75 nL = -0.75 nL",
     "Same unit, nothing to convert."
    ]
   },
@@ -174,6 +884,7 @@
    "to": "nL",
    "result": "0 nL",
    "formula": [
+    "0 nL = 0 nL",
     "Same unit, nothing to convert."
    ]
   },
@@ -463,6 +1174,7 @@
    "to": "µL",
    "result": "1 µL",
    "formula": [
+    "1 µL = 1 µL",
     "Same unit, nothing to convert."
    ]
   },
@@ -472,6 +1184,7 @@
    "to": "µL",
    "result": "500 µL",
    "formula": [
+    "500 µL = 500 µL",
     "Same unit, nothing to convert."
    ]
   },
@@ -481,6 +1194,7 @@
    "to": "µL",
    "result": "2.5 µL",
    "formula": [
+    "2.5 µL = 2.5 µL",
     "Same unit, nothing to convert."
    ]
   },
@@ -490,6 +1204,7 @@
    "to": "µL",
    "result": "0.001234 µL",
    "formula": [
+    "0.001234 µL = 0.001234 µL",
     "Same unit, nothing to convert."
    ]
   },
@@ -499,6 +1214,7 @@
    "to": "µL",
    "result": "123,456,789 µL",
    "formula": [
+    "123,456,789 µL = 123,456,789 µL",
     "Same unit, nothing to convert."
    ]
   },
@@ -508,6 +1224,7 @@
    "to": "µL",
    "result": "-0.75 µL",
    "formula": [
+    "-0.75 µL = -0.75 µL",
     "Same unit, nothing to convert."
    ]
   },
@@ -517,6 +1234,7 @@
    "to": "µL",
    "result": "0 µL",
    "formula": [
+    "0 µL = 0 µL",
     "Same unit, nothing to convert."
    ]
   },
@@ -806,6 +1524,7 @@
    "to": "mL",
    "result": "1 mL",
    "formula": [
+    "1 mL = 1 mL",
     "Same unit, nothing to convert."
    ]
   },
@@ -815,6 +1534,7 @@
    "to": "mL",
    "result": "500 mL",
    "formula": [
+    "500 mL = 500 mL",
     "Same unit, nothing to convert."
    ]
   },
@@ -824,6 +1544,7 @@
    "to": "mL",
    "result": "2.5 mL",
    "formula": [
+    "2.5 mL = 2.5 mL",
     "Same unit, nothing to convert."
    ]
   },
@@ -833,6 +1554,7 @@
    "to": "mL",
    "result": "0.001234 mL",
    "formula": [
+    "0.001234 mL = 0.001234 mL",
     "Same unit, nothing to convert."
    ]
   },
@@ -842,6 +1564,7 @@
    "to": "mL",
    "result": "123,456,789 mL",
    "formula": [
+    "123,456,789 mL = 123,456,789 mL",
     "Same unit, nothing to convert."
    ]
   },
@@ -851,6 +1574,7 @@
    "to": "mL",
    "result": "-0.75 mL",
    "formula": [
+    "-0.75 mL = -0.75 mL",
     "Same unit, nothing to convert."
    ]
   },
@@ -860,6 +1584,7 @@
    "to": "mL",
    "result": "0 mL",
    "formula": [
+    "0 mL = 0 mL",
     "Same unit, nothing to convert."
    ]
   },
@@ -1145,6 +1870,7 @@
    "to": "L",
    "result": "1 L",
    "formula": [
+    "1 L = 1 L",
     "Same unit, nothing to convert."
    ]
   },
@@ -1154,6 +1880,7 @@
    "to": "L",
    "result": "500 L",
    "formula": [
+    "500 L = 500 L",
     "Same unit, nothing to convert."
    ]
   },
@@ -1163,6 +1890,7 @@
    "to": "L",
    "result": "2.5 L",
    "formula": [
+    "2.5 L = 2.5 L",
     "Same unit, nothing to convert."
    ]
   },
@@ -1172,6 +1900,7 @@
    "to": "L",
    "result": "0.001234 L",
    "formula": [
+    "0.001234 L = 0.001234 L",
     "Same unit, nothing to convert."
    ]
   },
@@ -1181,6 +1910,7 @@
    "to": "L",
    "result": "123,456,789 L",
    "formula": [
+    "123,456,789 L = 123,456,789 L",
     "Same unit, nothing to convert."
    ]
   },
@@ -1190,6 +1920,7 @@
    "to": "L",
    "result": "-0.75 L",
    "formula": [
+    "-0.75 L = -0.75 L",
     "Same unit, nothing to convert."
    ]
   },
@@ -1199,6 +1930,7 @@
    "to": "L",
    "result": "0 L",
    "formula": [
+    "0 L = 0 L",
     "Same unit, nothing to convert."
    ]
   },
@@ -1208,6 +1940,7 @@
    "to": "ng",
    "result": "1 ng",
    "formula": [
+    "1 ng = 1 ng",
     "Same unit, nothing to convert."
    ]
   },
@@ -1217,6 +1950,7 @@
    "to": "ng",
    "result": "500 ng",
    "formula": [
+    "500 ng = 500 ng",
     "Same unit, nothing to convert."
    ]
   },
@@ -1226,6 +1960,7 @@
    "to": "ng",
    "result": "2.5 ng",
    "formula": [
+    "2.5 ng = 2.5 ng",
     "Same unit, nothing to convert."
    ]
   },
@@ -1235,6 +1970,7 @@
    "to": "ng",
    "result": "0.001234 ng",
    "formula": [
+    "0.001234 ng = 0.001234 ng",
     "Same unit, nothing to convert."
    ]
   },
@@ -1244,6 +1980,7 @@
    "to": "ng",
    "result": "123,456,789 ng",
    "formula": [
+    "123,456,789 ng = 123,456,789 ng",
     "Same unit, nothing to convert."
    ]
   },
@@ -1253,6 +1990,7 @@
    "to": "ng",
    "result": "-0.75 ng",
    "formula": [
+    "-0.75 ng = -0.75 ng",
     "Same unit, nothing to convert."
    ]
   },
@@ -1262,6 +2000,7 @@
    "to": "ng",
    "result": "0 ng",
    "formula": [
+    "0 ng = 0 ng",
     "Same unit, nothing to convert."
    ]
   },
@@ -1621,6 +2360,7 @@
    "to": "µg",
    "result": "1 µg",
    "formula": [
+    "1 µg = 1 µg",
     "Same unit, nothing to convert."
    ]
   },
@@ -1630,6 +2370,7 @@
    "to": "µg",
    "result": "500 µg",
    "formula": [
+    "500 µg = 500 µg",
     "Same unit, nothing to convert."
    ]
   },
@@ -1639,6 +2380,7 @@
    "to": "µg",
    "result": "2.5 µg",
    "formula": [
+    "2.5 µg = 2.5 µg",
     "Same unit, nothing to convert."
    ]
   },
@@ -1648,6 +2390,7 @@
    "to": "µg",
    "result": "0.001234 µg",
    "formula": [
+    "0.001234 µg = 0.001234 µg",
     "Same unit, nothing to convert."
    ]
   },
@@ -1657,6 +2400,7 @@
    "to": "µg",
    "result": "123,456,789 µg",
    "formula": [
+    "123,456,789 µg = 123,456,789 µg",
     "Same unit, nothing to convert."
    ]
   },
@@ -1666,6 +2410,7 @@
    "to": "µg",
    "result": "-0.75 µg",
    "formula": [
+    "-0.75 µg = -0.75 µg",
     "Same unit, nothing to convert."
    ]
   },
@@ -1675,6 +2420,7 @@
    "to": "µg",
    "result": "0 µg",
    "formula": [
+    "0 µg = 0 µg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2034,6 +2780,7 @@
    "to": "mg",
    "result": "1 mg",
    "formula": [
+    "1 mg = 1 mg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2043,6 +2790,7 @@
    "to": "mg",
    "result": "500 mg",
    "formula": [
+    "500 mg = 500 mg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2052,6 +2800,7 @@
    "to": "mg",
    "result": "2.5 mg",
    "formula": [
+    "2.5 mg = 2.5 mg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2061,6 +2810,7 @@
    "to": "mg",
    "result": "0.001234 mg",
    "formula": [
+    "0.001234 mg = 0.001234 mg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2070,6 +2820,7 @@
    "to": "mg",
    "result": "123,456,789 mg",
    "formula": [
+    "123,456,789 mg = 123,456,789 mg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2079,6 +2830,7 @@
    "to": "mg",
    "result": "-0.75 mg",
    "formula": [
+    "-0.75 mg = -0.75 mg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2088,6 +2840,7 @@
    "to": "mg",
    "result": "0 mg",
    "formula": [
+    "0 mg = 0 mg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2443,6 +3196,7 @@
    "to": "g",
    "result": "1 g",
    "formula": [
+    "1 g = 1 g",
     "Same unit, nothing to convert."
    ]
   },
@@ -2452,6 +3206,7 @@
    "to": "g",
    "result": "500 g",
    "formula": [
+    "500 g = 500 g",
     "Same unit, nothing to convert."
    ]
   },
@@ -2461,6 +3216,7 @@
    "to": "g",
    "result": "2.5 g",
    "formula": [
+    "2.5 g = 2.5 g",
     "Same unit, nothing to convert."
    ]
   },
@@ -2470,6 +3226,7 @@
    "to": "g",
    "result": "0.001234 g",
    "formula": [
+    "0.001234 g = 0.001234 g",
     "Same unit, nothing to convert."
    ]
   },
@@ -2479,6 +3236,7 @@
    "to": "g",
    "result": "123,456,789 g",
    "formula": [
+    "123,456,789 g = 123,456,789 g",
     "Same unit, nothing to convert."
    ]
   },
@@ -2488,6 +3246,7 @@
    "to": "g",
    "result": "-0.75 g",
    "formula": [
+    "-0.75 g = -0.75 g",
     "Same unit, nothing to convert."
    ]
   },
@@ -2497,6 +3256,7 @@
    "to": "g",
    "result": "0 g",
    "formula": [
+    "0 g = 0 g",
     "Same unit, nothing to convert."
    ]
   },
@@ -2848,6 +3608,7 @@
    "to": "kg",
    "result": "1 kg",
    "formula": [
+    "1 kg = 1 kg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2857,6 +3618,7 @@
    "to": "kg",
    "result": "500 kg",
    "formula": [
+    "500 kg = 500 kg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2866,6 +3628,7 @@
    "to": "kg",
    "result": "2.5 kg",
    "formula": [
+    "2.5 kg = 2.5 kg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2875,6 +3638,7 @@
    "to": "kg",
    "result": "0.001234 kg",
    "formula": [
+    "0.001234 kg = 0.001234 kg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2884,6 +3648,7 @@
    "to": "kg",
    "result": "123,456,789 kg",
    "formula": [
+    "123,456,789 kg = 123,456,789 kg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2893,6 +3658,7 @@
    "to": "kg",
    "result": "-0.75 kg",
    "formula": [
+    "-0.75 kg = -0.75 kg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2902,6 +3668,7 @@
    "to": "kg",
    "result": "0 kg",
    "formula": [
+    "0 kg = 0 kg",
     "Same unit, nothing to convert."
    ]
   },
@@ -2911,6 +3678,7 @@
    "to": "nmol",
    "result": "1 nmol",
    "formula": [
+    "1 nmol = 1 nmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -2920,6 +3688,7 @@
    "to": "nmol",
    "result": "500 nmol",
    "formula": [
+    "500 nmol = 500 nmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -2929,6 +3698,7 @@
    "to": "nmol",
    "result": "2.5 nmol",
    "formula": [
+    "2.5 nmol = 2.5 nmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -2938,6 +3708,7 @@
    "to": "nmol",
    "result": "0.001234 nmol",
    "formula": [
+    "0.001234 nmol = 0.001234 nmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -2947,6 +3718,7 @@
    "to": "nmol",
    "result": "123,456,789 nmol",
    "formula": [
+    "123,456,789 nmol = 123,456,789 nmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -2956,6 +3728,7 @@
    "to": "nmol",
    "result": "-0.75 nmol",
    "formula": [
+    "-0.75 nmol = -0.75 nmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -2965,6 +3738,7 @@
    "to": "nmol",
    "result": "0 nmol",
    "formula": [
+    "0 nmol = 0 nmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3254,6 +4028,7 @@
    "to": "µmol",
    "result": "1 µmol",
    "formula": [
+    "1 µmol = 1 µmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3263,6 +4038,7 @@
    "to": "µmol",
    "result": "500 µmol",
    "formula": [
+    "500 µmol = 500 µmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3272,6 +4048,7 @@
    "to": "µmol",
    "result": "2.5 µmol",
    "formula": [
+    "2.5 µmol = 2.5 µmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3281,6 +4058,7 @@
    "to": "µmol",
    "result": "0.001234 µmol",
    "formula": [
+    "0.001234 µmol = 0.001234 µmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3290,6 +4068,7 @@
    "to": "µmol",
    "result": "123,456,789 µmol",
    "formula": [
+    "123,456,789 µmol = 123,456,789 µmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3299,6 +4078,7 @@
    "to": "µmol",
    "result": "-0.75 µmol",
    "formula": [
+    "-0.75 µmol = -0.75 µmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3308,6 +4088,7 @@
    "to": "µmol",
    "result": "0 µmol",
    "formula": [
+    "0 µmol = 0 µmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3597,6 +4378,7 @@
    "to": "mmol",
    "result": "1 mmol",
    "formula": [
+    "1 mmol = 1 mmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3606,6 +4388,7 @@
    "to": "mmol",
    "result": "500 mmol",
    "formula": [
+    "500 mmol = 500 mmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3615,6 +4398,7 @@
    "to": "mmol",
    "result": "2.5 mmol",
    "formula": [
+    "2.5 mmol = 2.5 mmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3624,6 +4408,7 @@
    "to": "mmol",
    "result": "0.001234 mmol",
    "formula": [
+    "0.001234 mmol = 0.001234 mmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3633,6 +4418,7 @@
    "to": "mmol",
    "result": "123,456,789 mmol",
    "formula": [
+    "123,456,789 mmol = 123,456,789 mmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3642,6 +4428,7 @@
    "to": "mmol",
    "result": "-0.75 mmol",
    "formula": [
+    "-0.75 mmol = -0.75 mmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3651,6 +4438,7 @@
    "to": "mmol",
    "result": "0 mmol",
    "formula": [
+    "0 mmol = 0 mmol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3936,6 +4724,7 @@
    "to": "mol",
    "result": "1 mol",
    "formula": [
+    "1 mol = 1 mol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3945,6 +4734,7 @@
    "to": "mol",
    "result": "500 mol",
    "formula": [
+    "500 mol = 500 mol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3954,6 +4744,7 @@
    "to": "mol",
    "result": "2.5 mol",
    "formula": [
+    "2.5 mol = 2.5 mol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3963,6 +4754,7 @@
    "to": "mol",
    "result": "0.001234 mol",
    "formula": [
+    "0.001234 mol = 0.001234 mol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3972,6 +4764,7 @@
    "to": "mol",
    "result": "123,456,789 mol",
    "formula": [
+    "123,456,789 mol = 123,456,789 mol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3981,6 +4774,7 @@
    "to": "mol",
    "result": "-0.75 mol",
    "formula": [
+    "-0.75 mol = -0.75 mol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3990,6 +4784,7 @@
    "to": "mol",
    "result": "0 mol",
    "formula": [
+    "0 mol = 0 mol",
     "Same unit, nothing to convert."
    ]
   },
@@ -3999,6 +4794,7 @@
    "to": "nM",
    "result": "1 nM",
    "formula": [
+    "1 nM = 1 nM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4008,6 +4804,7 @@
    "to": "nM",
    "result": "500 nM",
    "formula": [
+    "500 nM = 500 nM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4017,6 +4814,7 @@
    "to": "nM",
    "result": "2.5 nM",
    "formula": [
+    "2.5 nM = 2.5 nM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4026,6 +4824,7 @@
    "to": "nM",
    "result": "0.001234 nM",
    "formula": [
+    "0.001234 nM = 0.001234 nM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4035,6 +4834,7 @@
    "to": "nM",
    "result": "123,456,789 nM",
    "formula": [
+    "123,456,789 nM = 123,456,789 nM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4044,6 +4844,7 @@
    "to": "nM",
    "result": "-0.75 nM",
    "formula": [
+    "-0.75 nM = -0.75 nM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4053,6 +4854,7 @@
    "to": "nM",
    "result": "0 nM",
    "formula": [
+    "0 nM = 0 nM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4342,6 +5144,7 @@
    "to": "µM",
    "result": "1 µM",
    "formula": [
+    "1 µM = 1 µM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4351,6 +5154,7 @@
    "to": "µM",
    "result": "500 µM",
    "formula": [
+    "500 µM = 500 µM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4360,6 +5164,7 @@
    "to": "µM",
    "result": "2.5 µM",
    "formula": [
+    "2.5 µM = 2.5 µM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4369,6 +5174,7 @@
    "to": "µM",
    "result": "0.001234 µM",
    "formula": [
+    "0.001234 µM = 0.001234 µM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4378,6 +5184,7 @@
    "to": "µM",
    "result": "123,456,789 µM",
    "formula": [
+    "123,456,789 µM = 123,456,789 µM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4387,6 +5194,7 @@
    "to": "µM",
    "result": "-0.75 µM",
    "formula": [
+    "-0.75 µM = -0.75 µM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4396,6 +5204,7 @@
    "to": "µM",
    "result": "0 µM",
    "formula": [
+    "0 µM = 0 µM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4685,6 +5494,7 @@
    "to": "mM",
    "result": "1 mM",
    "formula": [
+    "1 mM = 1 mM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4694,6 +5504,7 @@
    "to": "mM",
    "result": "500 mM",
    "formula": [
+    "500 mM = 500 mM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4703,6 +5514,7 @@
    "to": "mM",
    "result": "2.5 mM",
    "formula": [
+    "2.5 mM = 2.5 mM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4712,6 +5524,7 @@
    "to": "mM",
    "result": "0.001234 mM",
    "formula": [
+    "0.001234 mM = 0.001234 mM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4721,6 +5534,7 @@
    "to": "mM",
    "result": "123,456,789 mM",
    "formula": [
+    "123,456,789 mM = 123,456,789 mM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4730,6 +5544,7 @@
    "to": "mM",
    "result": "-0.75 mM",
    "formula": [
+    "-0.75 mM = -0.75 mM",
     "Same unit, nothing to convert."
    ]
   },
@@ -4739,6 +5554,7 @@
    "to": "mM",
    "result": "0 mM",
    "formula": [
+    "0 mM = 0 mM",
     "Same unit, nothing to convert."
    ]
   },
@@ -5024,6 +5840,7 @@
    "to": "M",
    "result": "1 M",
    "formula": [
+    "1 M = 1 M",
     "Same unit, nothing to convert."
    ]
   },
@@ -5033,6 +5850,7 @@
    "to": "M",
    "result": "500 M",
    "formula": [
+    "500 M = 500 M",
     "Same unit, nothing to convert."
    ]
   },
@@ -5042,6 +5860,7 @@
    "to": "M",
    "result": "2.5 M",
    "formula": [
+    "2.5 M = 2.5 M",
     "Same unit, nothing to convert."
    ]
   },
@@ -5051,6 +5870,7 @@
    "to": "M",
    "result": "0.001234 M",
    "formula": [
+    "0.001234 M = 0.001234 M",
     "Same unit, nothing to convert."
    ]
   },
@@ -5060,6 +5880,7 @@
    "to": "M",
    "result": "123,456,789 M",
    "formula": [
+    "123,456,789 M = 123,456,789 M",
     "Same unit, nothing to convert."
    ]
   },
@@ -5069,6 +5890,7 @@
    "to": "M",
    "result": "-0.75 M",
    "formula": [
+    "-0.75 M = -0.75 M",
     "Same unit, nothing to convert."
    ]
   },
@@ -5078,6 +5900,7 @@
    "to": "M",
    "result": "0 M",
    "formula": [
+    "0 M = 0 M",
     "Same unit, nothing to convert."
    ]
   },
@@ -5097,6 +5920,7 @@
    "to": "L",
    "result": "0.3 L",
    "formula": [
+    "0.3 L = 0.3 L",
     "Same unit, nothing to convert."
    ]
   },
@@ -5106,6 +5930,7 @@
    "to": "µL",
    "result": "1.23456789012 × 10¹² µL",
    "formula": [
+    "1.23456789012 × 10¹² µL = 1.23456789012 × 10¹² µL",
     "Same unit, nothing to convert."
    ]
   },
@@ -5115,6 +5940,7 @@
    "to": "ng",
    "result": "1 × 10¹² ng",
    "formula": [
+    "1 × 10¹² ng = 1 × 10¹² ng",
     "Same unit, nothing to convert."
    ]
   },
@@ -5124,6 +5950,7 @@
    "to": "M",
    "result": "0.000001 M",
    "formula": [
+    "0.000001 M = 0.000001 M",
     "Same unit, nothing to convert."
    ]
   },
@@ -5241,6 +6068,7 @@
    "to": "mL",
    "result": "1.23456789013 mL",
    "formula": [
+    "1.23456789013 mL = 1.23456789013 mL",
     "Same unit, nothing to convert."
    ]
   },
@@ -5263,6 +6091,216 @@
     "1.23456789014 µg ÷ 1,000 = 0.00123456789014 mg",
     "1 mg = 1,000 µg"
    ]
+  },
+  {
+   "value": "1,000",
+   "from": "mL",
+   "to": "L",
+   "result": "1 L",
+   "formula": [
+    "1,000 mL ÷ 1,000 = 1 L",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "2,500",
+   "from": "µL",
+   "to": "mL",
+   "result": "2.5 mL",
+   "formula": [
+    "2,500 µL ÷ 1,000 = 2.5 mL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "1,5",
+   "from": "mL",
+   "to": "µL",
+   "decimalComma": false,
+   "result": "1,500 µL",
+   "formula": [
+    "1.5 mL × 1,000 = 1,500 µL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "1,5",
+   "from": "mL",
+   "to": "µL",
+   "decimalComma": true,
+   "result": "1,500 µL",
+   "formula": [
+    "1.5 mL × 1,000 = 1,500 µL",
+    "1 mL = 1,000 µL"
+   ]
+  },
+  {
+   "value": "1,234",
+   "from": "L",
+   "to": "mL",
+   "decimalComma": false,
+   "result": "1,234,000 mL",
+   "formula": [
+    "1,234 L × 1,000 = 1,234,000 mL",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "1,234",
+   "from": "L",
+   "to": "mL",
+   "decimalComma": true,
+   "result": "1,234 mL",
+   "formula": [
+    "1.234 L × 1,000 = 1,234 mL",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "123,456",
+   "from": "µg",
+   "to": "g",
+   "decimalComma": false,
+   "result": "0.123456 g",
+   "formula": [
+    "123,456 µg ÷ 1,000,000 = 0.123456 g",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "123,456",
+   "from": "µg",
+   "to": "g",
+   "decimalComma": true,
+   "result": "0.000123456 g",
+   "formula": [
+    "123.456 µg ÷ 1,000,000 = 0.000123456 g",
+    "1 g = 1,000,000 µg"
+   ]
+  },
+  {
+   "value": "0,001",
+   "from": "g",
+   "to": "g",
+   "decimalComma": false,
+   "result": "0.001 g",
+   "formula": [
+    "0.001 g = 0.001 g",
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "0,001",
+   "from": "g",
+   "to": "g",
+   "decimalComma": true,
+   "result": "0.001 g",
+   "formula": [
+    "0.001 g = 0.001 g",
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": ",5",
+   "from": "µM",
+   "to": "nM",
+   "decimalComma": false,
+   "result": "500 nM",
+   "formula": [
+    "0.5 µM × 1,000 = 500 nM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": ",5",
+   "from": "µM",
+   "to": "nM",
+   "decimalComma": true,
+   "result": "500 nM",
+   "formula": [
+    "0.5 µM × 1,000 = 500 nM",
+    "1 µM = 1,000 nM"
+   ]
+  },
+  {
+   "value": "1,234.5",
+   "from": "mL",
+   "to": "L",
+   "decimalComma": false,
+   "result": "1.2345 L",
+   "formula": [
+    "1,234.5 mL ÷ 1,000 = 1.2345 L",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "1,234.5",
+   "from": "mL",
+   "to": "L",
+   "decimalComma": true,
+   "result": "1.2345 L",
+   "formula": [
+    "1,234.5 mL ÷ 1,000 = 1.2345 L",
+    "1 L = 1,000 mL"
+   ]
+  },
+  {
+   "value": "1,2345678901234",
+   "from": "mL",
+   "to": "mL",
+   "decimalComma": false,
+   "result": "1.23456789012 mL",
+   "formula": [
+    "1.23456789012 mL = 1.23456789012 mL",
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1,2345678901234",
+   "from": "mL",
+   "to": "mL",
+   "decimalComma": true,
+   "result": "1.23456789012 mL",
+   "formula": [
+    "1.23456789012 mL = 1.23456789012 mL",
+    "Same unit, nothing to convert."
+   ]
+  },
+  {
+   "value": "1,000e3",
+   "from": "nL",
+   "to": "mL",
+   "decimalComma": false,
+   "result": "1 mL",
+   "formula": [
+    "1,000,000 nL ÷ 1,000,000 = 1 mL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "1,000e3",
+   "from": "nL",
+   "to": "mL",
+   "decimalComma": true,
+   "result": "0.001 mL",
+   "formula": [
+    "1,000 nL ÷ 1,000,000 = 0.001 mL",
+    "1 mL = 1,000,000 nL"
+   ]
+  },
+  {
+   "value": "1.234,5",
+   "from": "mL",
+   "to": "L",
+   "decimalComma": false,
+   "problem": "Enter a number"
+  },
+  {
+   "value": "1.234,5",
+   "from": "mL",
+   "to": "L",
+   "decimalComma": true,
+   "problem": "Enter a number"
   }
  ],
  "dilution": [
@@ -5491,13 +6529,6 @@
    "problem": "Enter a stock strength, a final strength and a total volume above zero."
   },
   {
-   "stock": "50",
-   "final": "1",
-   "total": "12,5",
-   "unit": "mL",
-   "problem": "Enter a stock strength, a final strength and a total volume above zero."
-  },
-  {
    "stock": "2",
    "final": "1",
    "total": "2.46913578025",
@@ -5523,6 +6554,150 @@
    "total": "500",
    "unit": "mL",
    "problem": "Enter a stock strength, a final strength and a total volume above zero."
+  },
+  {
+   "stock": "50",
+   "final": "1",
+   "total": "12,5",
+   "unit": "mL",
+   "decimalComma": false,
+   "result": "= 250 µL of 50× stock",
+   "detail": "plus 12.25 mL diluent, for 12.5 mL at 1×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "12.5 mL × 1 ÷ 50 = 0.25 mL = 250 µL",
+    "diluent = 12.5 mL − 0.25 mL = 12.25 mL"
+   ]
+  },
+  {
+   "stock": "50",
+   "final": "1",
+   "total": "12,5",
+   "unit": "mL",
+   "decimalComma": true,
+   "result": "= 250 µL of 50× stock",
+   "detail": "plus 12.25 mL diluent, for 12.5 mL at 1×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "12.5 mL × 1 ÷ 50 = 0.25 mL = 250 µL",
+    "diluent = 12.5 mL − 0.25 mL = 12.25 mL"
+   ]
+  },
+  {
+   "stock": "2,5",
+   "final": "0,5",
+   "total": "10",
+   "unit": "mL",
+   "decimalComma": false,
+   "result": "= 2 mL of 2.5× stock",
+   "detail": "plus 8 mL diluent, for 10 mL at 0.5×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "10 mL × 0.5 ÷ 2.5 = 2 mL",
+    "diluent = 10 mL − 2 mL = 8 mL"
+   ]
+  },
+  {
+   "stock": "2,5",
+   "final": "0,5",
+   "total": "10",
+   "unit": "mL",
+   "decimalComma": true,
+   "result": "= 2 mL of 2.5× stock",
+   "detail": "plus 8 mL diluent, for 10 mL at 0.5×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "10 mL × 0.5 ÷ 2.5 = 2 mL",
+    "diluent = 10 mL − 2 mL = 8 mL"
+   ]
+  },
+  {
+   "stock": "1,000",
+   "final": "1",
+   "total": "1,500",
+   "unit": "µL",
+   "decimalComma": false,
+   "result": "= 1.5 µL of 1,000× stock",
+   "detail": "plus 1,498.5 µL diluent, for 1,500 µL at 1×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "1,500 µL × 1 ÷ 1,000 = 1.5 µL",
+    "diluent = 1,500 µL − 1.5 µL = 1,498.5 µL"
+   ]
+  },
+  {
+   "stock": "1,000",
+   "final": "1",
+   "total": "1,500",
+   "unit": "µL",
+   "decimalComma": true,
+   "result": "= 1.5 µL of 1× stock",
+   "detail": "plus 0 µL diluent, for 1.5 µL at 1×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "1.5 µL × 1 ÷ 1 = 1.5 µL",
+    "diluent = 1.5 µL − 1.5 µL = 0 µL"
+   ]
+  },
+  {
+   "stock": "2,5",
+   "final": "1,234.5",
+   "total": "10",
+   "unit": "mL",
+   "decimalComma": false,
+   "problem": "A 2.5× stock cannot make a 1,234.5× solution. The final strength must be at most the stock strength."
+  },
+  {
+   "stock": "2,5",
+   "final": "1,234.5",
+   "total": "10",
+   "unit": "mL",
+   "decimalComma": true,
+   "problem": "A 2.5× stock cannot make a 1,234.5× solution. The final strength must be at most the stock strength."
+  },
+  {
+   "stock": "50",
+   "final": "1,234",
+   "total": "500",
+   "unit": "mL",
+   "decimalComma": false,
+   "problem": "A 50× stock cannot make a 1,234× solution. The final strength must be at most the stock strength."
+  },
+  {
+   "stock": "50",
+   "final": "1,234",
+   "total": "500",
+   "unit": "mL",
+   "decimalComma": true,
+   "result": "= 12.34 mL of 50× stock",
+   "detail": "plus 487.66 mL diluent, for 500 mL at 1.234×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "500 mL × 1.234 ÷ 50 = 12.34 mL",
+    "diluent = 500 mL − 12.34 mL = 487.66 mL"
+   ]
+  },
+  {
+   "stock": "1,000",
+   "final": "2",
+   "total": "1,234",
+   "unit": "mL",
+   "decimalComma": false,
+   "result": "= 2.468 mL of 1,000× stock",
+   "detail": "plus 1,231.532 mL diluent, for 1,234 mL at 2×",
+   "formula": [
+    "stock volume = total volume × final ÷ stock",
+    "1,234 mL × 2 ÷ 1,000 = 2.468 mL",
+    "diluent = 1,234 mL − 2.468 mL = 1,231.532 mL"
+   ]
+  },
+  {
+   "stock": "1,000",
+   "final": "2",
+   "total": "1,234",
+   "unit": "mL",
+   "decimalComma": true,
+   "problem": "A 1× stock cannot make a 2× solution. The final strength must be at most the stock strength."
   }
  ]
 }

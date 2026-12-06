@@ -1,0 +1,216 @@
+// Reader checks, run through browser_smoke.py against the real desk. The
+// workspace holds the invented records "Bench diary" (etr_DemoLog, three dated
+// days with headings), "Assay protocol" (prt_DemoAssay, linking to the diary)
+// and "Supply inventory" (etr_Demo, one day). `part` names the checks of this
+// run-code call: "calculator", "back", "outline" or "search".
+async (driver, base, part) => {
+  const errors = [];
+  const SEARCH_PAUSE_MS = 250; // the reader's SEARCH_DELAY_MS
+  const fail = message => { throw Error(message); };
+  const expect = (actual, expected, what) => {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) fail(`${what}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+  };
+  const open = async ({width = 1280, height = 800, touch = false, locale = "en-US"} = {}) => {
+    const context = await driver.context().browser().newContext({viewport: {width, height}, hasTouch: touch, isMobile: touch, locale, acceptDownloads: true});
+    const page = await context.newPage();
+    page.on("pageerror", error => errors.push(error.message));
+    // A status the test asks for on purpose (404, 400, 500) is logged as a failed load.
+    page.on("console", message => message.type() === "error" && !/status of (404|400|500)/.test(message.text()) && errors.push(message.text()));
+    return {context, page};
+  };
+  const reader = async (page, hash) => {
+    await page.goto(base + "/reader.html" + hash);
+    await page.locator("#doc[aria-busy=false]").waitFor();
+  };
+  const showing = (view, title) => view.locator("#doc-title", {hasText: title}).waitFor();
+  const selection = (view, id) => view.locator("#" + id).evaluate(n => [n.selectionStart, n.selectionEnd, n.value.length]);
+
+  /** The Convert and Stock dilution fields read a comma, say how, and select on focus. */
+  const calculator = async (view, press) => {
+    await view.locator("#calc-tab-convert").click();
+    await view.fill("#unit-value", "1,5");
+    expect(await view.locator("#unit-result").textContent(), "0.0015 L", "a decimal comma");
+    expect(await view.locator("#unit-formula").innerText(), "1.5 mL ÷ 1,000 = 0.0015 L\n1 L = 1,000 mL", "the formula shows the input with a point");
+    expect(await view.locator("#unit-value-hint").innerText(), "Read as 1.5", "the reading beside the field");
+    expect(await view.locator("#calc-status").textContent(), "Value: Read as 1.5", "the announced reading");
+    await view.fill("#unit-value", "1,000.5");
+    expect(await view.locator("#unit-value-hint").innerText(), "Read as 1000.5", "a pasted grouped number");
+    await view.fill("#unit-value", "1.234,5");
+    expect([await view.locator("#unit-value-hint").innerText(), await view.locator("#unit-value").getAttribute("aria-invalid")],
+      ["Enter a number like 2.5 or 1e-3", "true"], "a point group with a decimal comma is refused");
+    await view.fill("#unit-value", "250");
+    await view.locator("#unit-family").focus();
+    await press(view.locator("#unit-value"));
+    await view.waitForTimeout(50);
+    expect(await selection(view, "unit-value"), [0, 3, 3], "focus by pointer selects the entry");
+    await view.keyboard.type("75");
+    expect(await view.locator("#unit-value").inputValue(), "75", "typing replaces the entry");
+    await view.locator("#calc-tab-stock").click();
+    await view.fill("#stock-strength", "1");
+    await view.fill("#final-strength", "1,5");
+    expect([await view.locator("#final-strength-hint").innerText(), await view.locator("#calc-status").textContent()],
+      ["Use at most the stock strength. Read as 1.5", "Final strength: Read as 1.5"], "a problem never hides a comma's reading");
+    await view.fill("#stock-strength", "50");
+    await view.fill("#final-strength", "1");
+    await view.fill("#total-volume", "12,5");
+    expect(await view.locator("#total-volume-hint").innerText(), "Read as 12.5", "a dilution field's reading");
+    expect((await view.locator("#stock-output").innerText()).split("\n")[0], "= 250 µL of 50× stock", "the dilution reads the comma");
+    await view.locator("#calc-tab-convert").click();
+  };
+
+  try {
+    if (part === "calculator") {
+      for (const touch of [false, true]) {
+        const {context, page} = await open(touch ? {width: 375, height: 812, touch} : {});
+        await reader(page, "#doc/etr_DemoLog");
+        await page.locator("#units-toggle").click();
+        await calculator(page, touch ? locator => locator.tap() : locator => locator.click());
+        if (!touch) {
+          const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#download").click()]);
+          // run-code has no module loader, so the file is read through Playwright's stream.
+          const stream = await download.createReadStream();
+          stream.setEncoding("utf8");
+          let html = "";
+          for await (const chunk of stream) html += chunk;
+          const offline = await driver.context().browser().newContext({offline: true});
+          const view = await offline.newPage();
+          view.on("pageerror", error => errors.push("offline: " + error.message));
+          await view.setContent(html);
+          await calculator(view, locator => locator.click());
+          expect(await view.locator("#back, #outline, #search").count(), 0, "the saved copy has no Back, Outline or search");
+          await offline.close();
+        }
+        await context.close();
+      }
+      for (const [locale, reading] of [["en-US", "Read as 1234"], ["de-DE", "Read as 1.234"]]) {
+        const {context, page} = await open({locale});
+        await reader(page, "#doc/etr_DemoLog");
+        await page.locator("#units-toggle").click();
+        await page.locator("#calc-tab-convert").click();
+        await page.fill("#unit-value", "1,234");
+        expect(await page.locator("#calc-status").textContent(), "Value: " + reading, `"1,234" in ${locale}`);
+        await page.locator("#calc-tab-stock").click();
+        await page.fill("#stock-strength", "1");
+        await page.fill("#final-strength", "1,234");
+        expect(await page.locator("#final-strength-hint").innerText(), "Use at most the stock strength. " + reading, `a problem keeps the reading in ${locale}`);
+        await context.close();
+      }
+    } else if (part === "back") {
+      const {context, page} = await open({width: 1280, height: 500});
+      await page.goto(base + "/#doc/prt_DemoAssay");
+      const tab = page.frameLocator("iframe[src*=reader]");
+      const frame = () => page.frames().find(f => f.url().includes("reader.html"));
+      const back = tab.locator("#back");
+      await showing(tab, "Assay protocol");
+      expect([await back.isVisible(), await back.isDisabled(), await back.getAttribute("aria-label")], [true, true, "Back"], "Back on the first record");
+      const link = tab.locator(".doc-ref", {hasText: "Bench diary"}).last();
+      await link.scrollIntoViewIfNeeded();
+      const place = await frame().evaluate(() => document.getElementById("doc").scrollTop);
+      await link.click();
+      await showing(tab, "Bench diary");
+      expect([await back.isDisabled(), await back.getAttribute("aria-label")], [false, "Back to Assay protocol"], "Back after a link");
+      await back.click();
+      await showing(tab, "Assay protocol");
+      expect(await frame().evaluate(() => document.getElementById("doc").scrollTop), place, "Back returns to the place it was left");
+      expect(await back.isDisabled(), true, "nowhere further back");
+      expect(await page.locator("[role=tab]").count(), 3, "Back stays in its tab");
+      await reader(page, "#doc/etr_DemoLog");
+      expect(await page.locator("#back").isHidden(), true, "the standalone reader leaves Back to the browser");
+      await context.close();
+    } else if (part === "outline") {
+      for (const [width, height, touch] of [[1280, 800, false], [375, 812, true]]) {
+        const {context, page} = await open({width, height, touch});
+        await reader(page, "#doc/etr_DemoLog");
+        if (touch) await page.locator("#library-toggle").tap();
+        const items = page.locator("#outline-list .outline-link");
+        expect(await items.allInnerTexts(), ["2026-02-01 · Setup", "Harvest", "2026-02-02 · Growth", "Plates", "2026-02-03"], "the diary's outline");
+        const item = items.nth(3);
+        touch ? await item.tap() : await item.click();
+        expect(await page.evaluate(() => document.activeElement.textContent.trim()), "Plates", "focus moves to the section");
+        expect(await page.locator('#outline-list [aria-current="location"]').allInnerTexts(), ["Plates"], "the chosen section is current");
+        if (touch) expect(await page.locator("#library").isHidden(), true, "the drawer closes first");
+        await page.evaluate(() => (location.hash = "#doc/etr_Demo"));
+        await showing(page, "Supply inventory");
+        expect(await page.locator("#outline").isHidden(), true, "a one-day record has no outline");
+        await context.close();
+      }
+    } else if (part === "search") {
+      const {context, page} = await open();
+      await reader(page, "#doc/etr_Demo");
+      const heading = () => page.locator("#results-heading").innerText();
+      await page.fill("#search", "band observed");
+      await page.waitForFunction(() => document.getElementById("results-heading").textContent === "1 match");
+      expect(await page.locator(".result-where").allInnerTexts(), ["Bench diary"], "the server finds a record not yet opened");
+      expect(await page.locator(".result-text mark").allInnerTexts(), ["Band", "observed"], "marked matches");
+      await page.locator(".result-link").click();
+      await page.waitForFunction(() => document.activeElement?.closest(".line")?.textContent.includes("Band at 3 kb"));
+      const answer = () => page.waitForResponse(response => response.url().includes("/api/search?"));
+      const shown = text => page.waitForFunction(t => document.getElementById("results-heading").textContent === t, text);
+      // A result focused before a late answer keeps focus on its record's hit, and Enter opens it.
+      // A fresh page has loaded only the inventory, so "assay" matches the protocol's title alone until the answer.
+      await page.goto("about:blank");
+      await reader(page, "#doc/etr_Demo");
+      await page.route("**/api/search?**", async route => {
+        await page.waitForTimeout(500);
+        await route.continue();
+      });
+      await page.fill("#search", "assay");
+      await shown("1 match");
+      await page.locator(".result-link", {hasText: "Assay protocol"}).focus();
+      await shown("2 matches");
+      expect(await page.evaluate(() => document.activeElement.dataset.doc), "prt_DemoAssay", "focus stays on the record's hit");
+      await page.keyboard.press("Enter");
+      await showing(page, "Assay protocol");
+      await page.unroute("**/api/search?**");
+      // An answer that looks like the title match keeps the focused link, which then opens at the match.
+      await page.goto("about:blank");
+      await reader(page, "#doc/etr_Demo");
+      await page.route("**/api/search?**", async route => {
+        await page.waitForTimeout(500);
+        await route.fulfill({contentType: "application/json", body: JSON.stringify({query: "bench diary", total: 1, truncated: false,
+          hits: [{id: "etr_DemoLog", title: "Bench diary", kind: "Note", snippets: []}]})});
+      });
+      await page.fill("#search", "bench diary");
+      const diary = page.locator(".result-link", {hasText: "Bench diary"});
+      await diary.focus();
+      await diary.evaluate(node => (node.marked = true));
+      const listed = await page.locator("#results").innerHTML();
+      await answer();
+      await page.waitForTimeout(100);
+      expect([await page.locator("#results").innerHTML() === listed, await page.evaluate(() => document.activeElement.marked)], [true, true],
+        "the same-looking answer keeps the focused link");
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.activeElement?.closest(".line")?.textContent.includes("Bench wiped down"));
+      await page.unroute("**/api/search?**");
+      // An answer the reader cannot route falls back quietly; an oversized one is cut.
+      const fulfil = hit => page.route("**/api/search?**", route => route.fulfill({contentType: "application/json",
+        body: JSON.stringify({query: "x", hits: [hit], total: 1, truncated: false})}));
+      await fulfil({id: "\ud800", title: "Broken", kind: "Note", snippets: []});
+      await Promise.all([answer(), page.fill("#search", "broken id")]);
+      expect([await heading(), await page.locator(".result-link").count()], ["No matches", 0], "an unroutable id");
+      await page.unroute("**/api/search?**");
+      await fulfil({id: "etr_DemoLog", title: "Bench diary", kind: "Note", snippets: [Array(150000).fill({text: "ab", match: true})]});
+      await page.fill("#search", "oversized");
+      await page.waitForFunction(() => document.querySelectorAll(".result-text mark").length === 200);
+      await page.unroute("**/api/search?**");
+      // A 404 means an old server, which ends server search for the page, so it comes last.
+      for (const [status, wanted] of [[500, "Search of all records failed. Titles and opened records: no matches"], [400, "No matches"], [404, "No matches"]]) {
+        await page.route("**/api/search?**", route => route.fulfill({status, contentType: "application/json", body: "{}"}));
+        await Promise.all([answer(), page.fill("#search", `absent words ${status}`)]);
+        await shown(wanted);
+        await page.unroute("**/api/search?**");
+      }
+      const asked = [];
+      page.on("request", request => request.url().includes("/api/search?") && asked.push(request.url()));
+      await page.fill("#search", "after the old server");
+      await page.waitForTimeout(SEARCH_PAUSE_MS * 3);
+      expect(asked, [], "after a 404 the page asks no more");
+      await context.close();
+    } else {
+      fail("Unknown reader check part: " + JSON.stringify(part));
+    }
+  } finally {
+    if (errors.length) fail("Page errors: " + errors.join(" | "));
+  }
+  return "ok";
+}
