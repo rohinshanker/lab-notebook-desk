@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import * as C from "../public/cycler.js";
 import { test } from "node:test";
 
 import {
@@ -141,4 +142,183 @@ test("withEarlyEdits keeps what was typed into Name, Volume and Lid before the m
   assert.deepEqual(withEarlyEdits(stored, { name: field("A", "A"), volume: field("", "7"), lid: field("110") }), { ...stored, volume: "", lid: "110" },
     "only a value that differs from its default counts, including one cleared");
   assert.equal(withEarlyEdits(stored, {}), stored);
+});
+
+test("moves preserve target identity and reject new validation errors", async () => {
+  const { moveStep, holdStep, gotoStep } = await import("../public/cycler.js");
+  const d = { name: "P", volume: "", lid: "", steps: [holdStep("95", "10"), holdStep("60", "20"), gotoStep("1", "2"), holdStep("20", "10")] };
+  assert.equal(moveStep(d, 0, 1).draft.steps[2].target, "1");
+  assert.match(moveStep(d, 0, -1).error, /cannot move/);
+  assert.match(moveStep(d, 0, 2).error, /cannot move/);
+  assert.match(moveStep(d, 2, -1).error ?? "", /^$/);
+  const one = { ...d, steps: [d.steps[0], gotoStep("1", "2")] };
+  assert.match(moveStep(one, 0, 1).error, /Cannot move/);
+  assert.equal(moveStep(d, 3, -1).draft.steps[3].target, "1");
+  assert.equal(d.steps[0].temp, "95");
+});
+
+
+test("history keeps 50 independent snapshots and clears redo after an edit", async () => {
+  const { createHistory } = await import("../public/cycler.js");
+  const initial = { steps: [], name: "0" };
+  const h = createHistory(initial);
+  assert.equal(h.undo(), null);
+  assert.equal(h.redo(), null);
+  h.commit(initial);
+  for (let i = 1; i <= 55; i++) h.commit({ ...initial, name: String(i) });
+  assert.equal(h.undo().name, "54");
+  assert.equal(h.redo().name, "55");
+  h.undo(); h.commit({ ...initial, name: "new" });
+  assert.equal(h.canRedo, false);
+  for (let i = 0; i < 50; i++) assert.ok(h.undo());
+  assert.equal(h.canUndo, false);
+  assert.equal(initial.name, "0");
+});
+
+
+test("ramp estimate counts repeated returns and adjacent loops; old drafts use 3 °C/s", async () => {
+  const { validate, estimateTime, holdStep: h, gotoStep: g } = await import("../public/cycler.js");
+  const d = { name: "P", steps: [h("90", "10"), h("60", "20"), g("1", "2"), h("30", "10"), h("50", "20"), g("4", "1")] };
+  // 90,60,90,60,90,60,30,50,30,50 => 240 °C; holds 90+60=150 s.
+  const t = estimateTime(validate(d).program);
+  assert.equal(t.hold, 150); assert.equal(t.ramp, 240 / 3); assert.equal(t.total, 150 + 240 / 3);
+  assert.equal(estimateTime(validate({ ...d, rampRate: "2" }).program).ramp, 120);
+  assert.equal(estimateTime(validate({ ...d, rampRate: "0" }).program).complete, false);
+  assert.equal(estimateTime(validate({ ...d, rampRate: "invalid" }).program).complete, false);
+  const nested = { ...d, steps: [h("90", "10"), h("60", "20"), g("2", "2"), g("1", "1")] };
+  // Nested ranges [2,3) and [1,4) are forbidden by the unchanged validator.
+  assert.ok(validate(nested).errors.some(e => e.message.includes("overlap or nest")));
+  assert.equal(estimateTime(validate(nested).program).complete, false);
+  assert.equal(estimateTime(validate({ ...d, steps: [h("30", "10"), h("50", "", true)] }).program).forever, true);
+});
+
+
+test("transfer validates the entire file and merges special names without prototypes", async () => {
+  const C = await import("../public/cycler.js");
+  const d = { name: "__proto__", volume: "", lid: "", steps: [C.holdStep("90", "10")] };
+  const source = Object.assign(Object.create(null), { [d.name]: d });
+  const round = C.importPrograms(C.exportPrograms(source));
+  assert.deepEqual(round, source);
+  assert.equal(Object.getPrototypeOf(round), null);
+  assert.deepEqual(C.mergePrograms(round, source, false), { imported: 0, replaced: 0, skipped: 1 });
+  assert.deepEqual(C.mergePrograms(round, source, true), { imported: 0, replaced: 1, skipped: 0 });
+  const empty = Object.create(null);
+  assert.equal(C.mergePrograms(empty, source, false).imported, 1);
+  const wrap = programs => JSON.stringify({ format: C.TRANSFER_FORMAT, version: 1, programs });
+  for (const text of ["{", "null", "[]", "{}", wrap([]), wrap({ " ": d }), wrap({ A: d }),
+    wrap({ [d.name]: { ...d, volume: 2 } }), wrap({ [d.name]: { ...d, steps: Array(31).fill(d.steps[0]) } }),
+    wrap({ [d.name]: { ...d, steps: [{ kind: "other" }] } }),
+    wrap({ [d.name]: { ...d, steps: [{ ...d.steps[0], forever: "false" }] } }),
+    wrap({ [d.name]: { ...d, rampRate: 0 } }), wrap({ [d.name]: { ...d, lid: "x".repeat(129) } }),
+    wrap(Object.fromEntries(Array.from({ length: 101 }, (_, i) => [String(i), d]))), " ".repeat(C.MAX_IMPORT_BYTES + 1)]) {
+    assert.throws(() => C.importPrograms(text));
+  }
+  const refused = { getItem: () => null, setItem: () => { throw Error("refused"); } };
+  assert.match(C.commitStore(refused, d, source, saved => C.mergePrograms(saved, source, true)).error, /refused/);
+});
+
+
+test("unfinished saved drafts transfer exactly, including invalid numeric fields", async () => {
+  const C = await import("../public/cycler.js");
+  const draft = { name: "  Unfinished ", volume: "abc", lid: "", rampRate: "bad", steps: [C.holdStep("", ""), C.gotoStep()] };
+  const saved = Object.assign(Object.create(null), { [draft.name.trim()]: draft });
+  assert.deepEqual(C.importPrograms(C.exportPrograms(saved)), saved);
+  const opened = C.resolveOpen("saved:Unfinished", C.importPrograms(C.exportPrograms(saved)));
+  assert.ok(C.validate(opened.draft).errors.length > 0);
+  const empty = { ...draft, steps: [] };
+  saved.Unfinished = empty;
+  assert.deepEqual(C.importPrograms(C.exportPrograms(saved)), saved);
+});
+
+test("transfer rejects unknown keys, unsafe shapes and every text bound before merging", async () => {
+  const C = await import("../public/cycler.js");
+  const hold = C.holdStep("", "");
+  const d = { name: "A", volume: "", lid: "", steps: [hold] };
+  const wrap = programs => ({ format: C.TRANSFER_FORMAT, version: 1, programs });
+  const variants = [
+    { ...wrap({ A: d }), extra: true }, { ...wrap({ A: d }), version: 2 }, { ...wrap({ A: d }), format: "other" },
+    wrap(null), wrap({ A: null }), wrap({ A: [] }), wrap({ " A": d }), wrap({ ["x".repeat(41)]: d }),
+    ...["name", "volume", "lid", "rampRate"].map(key => wrap({ A: { ...d, [key]: "x".repeat(129) } })),
+    wrap({ A: { ...d, unknown: true } }), wrap({ A: { ...d, steps: null } }),
+    ...[null, [], { kind: "unknown" }, { ...hold, extra: true }, { ...hold, temp: 1 },
+      { ...hold, time: 1 }, { ...hold, forever: null }, { ...hold, time: "x".repeat(129) },
+      { kind: "goto", target: 1, repeats: "" }, { kind: "goto", target: "", repeats: 1 },
+      { kind: "goto", target: "", repeats: "", extra: true },
+    ].map(step => wrap({ A: { ...d, steps: [step] } })),
+  ];
+  for (const data of variants) assert.throws(() => C.importPrograms(JSON.stringify(data)));
+});
+
+
+test("interior swaps preserve each loop while boundary swaps announce old and new ranges", () => {
+  const h = C.holdStep, g = C.gotoStep;
+  const d = { name: "P", volume: "", lid: "", steps: [h("90", "10"), h("95", "10"), h("60", "20"), g("2", "1"), h("72", "10")] };
+  const inside = C.moveStep(d, 2, -1);
+  assert.equal(inside.draft.steps[3].target, "2");
+  assert.deepEqual(inside.rangeChanges, []);
+  assert.equal(C.describeMove(2, -1, inside), "Moved step 3 to position 2.");
+  const boundary = C.moveStep(d, 0, 1);
+  assert.equal(boundary.draft.steps[3].target, "1");
+  assert.equal(C.describeMove(0, 1, boundary), "Moved step 1 to position 2. The loop at step 4 now repeats steps 1–3 (was steps 2–3).");
+  const acrossGoto = C.moveStep(d, 3, 1);
+  assert.equal(acrossGoto.draft.steps[4].target, "2");
+  assert.equal(C.describeMove(3, 1, acrossGoto), "Moved step 4 to position 5. The loop at step 5 now repeats steps 2–4 (was steps 2–3).");
+  const shared = { ...d, steps: [h("95", "10"), h("60", "20"), g("1", "1"), g("1", "1")] };
+  const swapped = C.moveStep(shared, 0, 1);
+  assert.equal(swapped.draft.steps[2].target, "1");
+  assert.equal(swapped.draft.steps[3].target, "1");
+  const single = { ...d, steps: [h("95", "10"), g("1", "1"), h("60", "20")] };
+  assert.ok(C.moveStep(single, 0, 1).error);
+  assert.equal(C.moveStep(single, 1, 1).draft.steps[2].target, "1");
+  const history = C.createHistory(d);
+  history.commit(boundary.draft);
+  assert.deepEqual(history.undo(), d, "undo restores the original loop target");
+});
+
+test("moving an unrelated step does not reject a pre-existing invalid GOTO target", () => {
+  for (const target of ["3", "9"]) {
+    const d = { name: "P", volume: "", lid: "", steps: [C.holdStep("95", "10"), C.holdStep("60", "20"), C.gotoStep(target, "1"), C.holdStep("72", "10")] };
+    assert.ok(C.moveStep(d, 0, 1).draft, target);
+    assert.ok(C.moveStep(d, 3, -1).draft, target);
+  }
+});
+
+test("export refusals explain legacy fields and collection bounds without changing them", () => {
+  const draft = { name: "Legacy", volume: "x".repeat(129), lid: "", steps: [] };
+  const saved = { Legacy: draft };
+  const before = JSON.stringify(saved);
+  assert.equal(C.exportRefusal(saved), "Saved program “Legacy” cannot be exported: Volume exceeds 128 characters.");
+  assert.equal(JSON.stringify(saved), before);
+  const many = Object.fromEntries(Array.from({ length: 101 }, (_, i) => ["Program " + i, { ...draft, name: "Program " + i, volume: "" }]));
+  assert.equal(C.exportRefusal(many), "Cannot export 101 saved programs: the export limit is 100.");
+  assert.equal(Object.keys(many).length, 101);
+  assert.equal(C.exportRefusal({ Legacy: { ...draft, volume: "" } }), null);
+  const history = C.createHistory(draft);
+  history.commit({ ...draft, name: "New" }, "program replacement");
+  history.undo(); assert.equal(history.action, "program replacement");
+  history.redo(); assert.equal(history.action, "program replacement");
+});
+
+test("export refusals use the same visible field labels as undo and the editor", () => {
+  const draft = { name: "Legacy", volume: "", lid: "", steps: [] };
+  assert.equal(C.exportRefusal({ Legacy: { ...draft, rampRate: "x".repeat(129) } }),
+    "Saved program “Legacy” cannot be exported: Ramp rate exceeds 128 characters.");
+  assert.equal(C.exportRefusal({ Legacy: { ...draft, steps: [C.holdStep("x".repeat(129), "10")] } }),
+    "Saved program “Legacy” cannot be exported: step 1 Temperature (°C) exceeds 128 characters.");
+});
+
+test("range announcements describe valid loops and singular endpoints only", () => {
+  const h = temp => C.holdStep(temp, "10"), g = target => C.gotoStep(target, "1");
+  const d = steps => ({ name: "P", volume: "", lid: "", steps });
+  const overlap = C.moveStep(d([h("95"), g("1"), h("60"), g("1"), h("72")]), 4, -1);
+  assert.ok(overlap.draft);
+  assert.deepEqual(overlap.rangeChanges, []);
+  assert.equal(C.describeMove(4, -1, overlap), "Moved step 5 to position 4.");
+  const newlyValid = C.moveStep(d([h("95"), g("9"), h("60"), h("72"), g("2")]), 1, 1);
+  assert.ok(newlyValid.draft);
+  assert.deepEqual(newlyValid.rangeChanges, [], "a loop valid only after the move has no old range to announce");
+  const shorter = C.moveStep(d([h("95"), h("60"), h("72"), g("2")]), 2, 1);
+  assert.deepEqual(shorter.rangeChanges, ["The loop at step 3 now repeats step 2 (was steps 2–3)."]);
+  const longer = C.moveStep(d([h("95"), g("1"), h("60")]), 2, -1);
+  assert.deepEqual(longer.rangeChanges, ["The loop at step 3 now repeats steps 1–2 (was step 1)."]);
 });

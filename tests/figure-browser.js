@@ -2,7 +2,212 @@
 // `part` is one width (1280 or 375) or "startup" (the cycler's slow and refused starts),
 // one run-code call each, within its time limit.
 async (driver, base, directory, part) => {
-  if (![1280, 375, "startup"].includes(part)) throw Error("Unknown Figure Creator check part: " + part);
+  if (![1280, 375, "startup", "editing"].includes(part)) throw Error("Unknown Figure Creator check part: " + part);
+  if (part === "editing") {
+    const context = await driver.context().browser().newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, acceptDownloads: true });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    page.on("console", m => m.type() === "error" && errors.push(m.text()));
+    try {
+      await exerciseEdits(page, base);
+      await exerciseReview(page);
+      if (errors.length) throw Error(errors.join("\n"));
+      await page.screenshot({ path: directory + "/editing-375.png", fullPage: true });
+    } finally { await context.close(); }
+    return "ok";
+  }
+async function exerciseReview(page) {
+  const check = (ok, why) => { if (!ok) throw Error(why); };
+  const program = { name: "Review", volume: "", lid: "", rampRate: "3", steps: [
+    { kind: "hold", temp: "90", time: "10", forever: false },
+    { kind: "hold", temp: "95", time: "10", forever: false },
+    { kind: "hold", temp: "60", time: "20", forever: false },
+    { kind: "goto", target: "2", repeats: "1" },
+    { kind: "hold", temp: "72", time: "10", forever: false },
+  ] };
+  await page.route("**/cycler-templates.js", route => route.fulfill({ contentType: "text/javascript", body: "export const TEMPLATES = " + JSON.stringify([{ id: "review", label: "Synthetic template", draft: { ...program, name: "Template review" } }]) + ";" }));
+  const seed = async (saved, draft = program) => {
+    await page.evaluate(({ draft, saved }) => {
+      const key = Object.keys(localStorage).find(k => k.endsWith("cycler:v1"));
+      localStorage.setItem(key, JSON.stringify({ draft, saved }));
+    }, { draft, saved });
+    await page.reload();
+    await page.locator("#cy-canvas[data-scale]").waitFor();
+  };
+  const status = () => page.locator("#cy-status").textContent();
+  const target = i => page.inputValue(`[data-path="steps.${i}.target"]`);
+  await seed({ Review: program });
+  check(await page.locator("#cy-estimate").getAttribute("aria-live") === null, "Estimate should not announce every keystroke");
+  await page.fill("#cy-ramp-rate", "2");
+  await page.locator("#cy-ramp-rate").blur();
+  await page.click("#cy-undo");
+  check(await status() === "Undid Ramp rate edit.", "Ramp-rate undo uses the wrong label");
+  await page.click("#cy-redo");
+  check(await status() === "Redid Ramp rate edit.", "Ramp-rate redo uses the wrong label");
+  await page.click("#cy-undo");
+  await page.click('[data-action="up"][data-index="2"]');
+  check(await target(3) === "2" && await status() === "Moved step 3 to position 2.", "Interior move changed a loop");
+  await page.click("#cy-undo");
+  await page.click('[data-action="down"][data-index="0"]');
+  check(await target(3) === "1", "Boundary move should follow target identity");
+  check(await status() === "Moved step 1 to position 2. The loop at step 4 now repeats steps 1–3 (was steps 2–3).", "Boundary move did not announce its range");
+  await page.click("#cy-undo");
+  check(await target(3) === "2", "Undo did not restore the target");
+  await page.click('[data-action="down"][data-index="3"]');
+  check(await status() === "Moved step 4 to position 5. The loop at step 5 now repeats steps 2–4 (was steps 2–3).", "Moving GOTO did not announce its range");
+  await page.click("#cy-undo");
+  await page.click("#cy-new");
+  await page.click("#cy-undo");
+  check(await status() === "Undid program replacement.", "Undo New should describe a replacement");
+  await page.click("#cy-redo");
+  check(await status() === "Redid program replacement.", "Redo New should describe a replacement");
+  await page.click("#cy-undo");
+  await page.fill("#cy-name", "Edited");
+  await page.locator("#cy-name").blur();
+  page.once("dialog", d => d.accept());
+  await page.selectOption("#cy-open", "saved:Review");
+  await page.click("#cy-undo");
+  check(await status() === "Undid program replacement.", "Undo Open should describe a replacement");
+  page.once("dialog", d => d.accept());
+  await page.selectOption("#cy-open", "template:review");
+  await page.click("#cy-undo");
+  check(await status() === "Undid program replacement.", "Undo template should describe a replacement");
+  await page.click("#cy-redo");
+  check(await status() === "Redid program replacement.", "Redo template should describe a replacement");
+  const text = () => page.evaluate(() => localStorage[Object.keys(localStorage).find(k => k.endsWith("cycler:v1"))]);
+  await seed({ Legacy: { ...program, name: "Legacy", volume: "x".repeat(129) } });
+  let before = await text();
+  await page.click("#cy-export");
+  check(await status() === "Saved program “Legacy” cannot be exported: Volume exceeds 128 characters.", "Legacy export refusal lacks a useful reason");
+  check(await text() === before, "Refused legacy export changed storage");
+  await seed(Object.fromEntries(Array.from({ length: 101 }, (_, i) => ["Program " + i, { ...program, name: "Program " + i }])));
+  before = await text();
+  await page.click("#cy-export");
+  check(await status() === "Cannot export 101 saved programs: the export limit is 100.", "Export count refusal uses import wording");
+  check(await text() === before, "Refused large export changed storage");
+  await seed({ Legacy: { ...program, name: "Legacy", rampRate: "x".repeat(129) } });
+  await page.click("#cy-export");
+  check(await status() === "Saved program “Legacy” cannot be exported: Ramp rate exceeds 128 characters.", "Export uses an internal ramp-rate key");
+  await seed({ Legacy: { ...program, name: "Legacy", steps: [{ kind: "hold", temp: "x".repeat(129), time: "10", forever: false }] } });
+  await page.click("#cy-export");
+  check(await status() === "Saved program “Legacy” cannot be exported: step 1 Temperature (°C) exceeds 128 characters.", "Export uses an internal step field key");
+  const h = temp => ({ kind: "hold", temp, time: "10", forever: false });
+  const g = target => ({ kind: "goto", target, repeats: "1" });
+  await seed({}, { ...program, steps: [h("95"), g("1"), h("60"), g("1"), h("72")] });
+  await page.click('[data-action="up"][data-index="4"]');
+  check(await status() === "Moved step 5 to position 4.", "Move announces an invalid overlapping loop");
+  await seed({}, { ...program, steps: [h("95"), h("60"), h("72"), g("2")] });
+  await page.click('[data-action="down"][data-index="2"]');
+  check(await status() === "Moved step 3 to position 4. The loop at step 3 now repeats step 2 (was steps 2–3).", "Shortened range needs a singular step label");
+  await seed({}, { ...program, steps: [h("95"), g("1"), h("60")] });
+  await page.click('[data-action="up"][data-index="2"]');
+  check(await status() === "Moved step 3 to position 2. The loop at step 3 now repeats steps 1–2 (was step 1).", "Previous single-step range needs a singular label");
+
+  // Leave the editor at a boundary move for rendered inspection.
+  await seed({ Review: program });
+  await page.click('[data-action="down"][data-index="0"]');
+  check(await page.locator("html").evaluate(e => e.scrollWidth <= e.clientWidth + 1), "Review editor overflows");
+  check(await page.locator("#cy-status").evaluate(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight), "Range announcement is clipped");
+}
+
+async function exerciseEdits(page, base) {
+  const check = (ok, why) => { if (!ok) throw Error(why); };
+  await page.goto(base + "/cycler.html");
+  await page.locator("#cy-canvas[data-scale]").waitFor();
+  await page.click("#cy-export");
+  check((await page.locator("#cy-status").textContent()).includes("no saved programs"), "Empty export should not download");
+  await page.fill("#cy-name", "Unfinished");
+  await page.click("#cy-save");
+  const unfinishedDownload = page.waitForEvent("download");
+  await page.click("#cy-export");
+  const unfinishedPath = await (await unfinishedDownload).path();
+  const savedBefore = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find(k => k.endsWith("cycler:v1"));
+    const data = JSON.parse(localStorage[key]);
+    const saved = data.saved;
+    data.saved = {};
+    localStorage.setItem(key, JSON.stringify(data));
+    return saved;
+  });
+  await page.reload();
+  await page.locator("#cy-canvas[data-scale]").waitFor();
+  await page.locator("#cy-import-file").setInputFiles(unfinishedPath);
+  await page.waitForFunction(() => document.getElementById("cy-status").textContent.startsWith("Imported 1"));
+  const savedAfter = await page.evaluate(() => JSON.parse(localStorage[Object.keys(localStorage).find(k => k.endsWith("cycler:v1"))]).saved);
+  check(JSON.stringify(savedBefore) === JSON.stringify(savedAfter), "Unfinished program export/import changed data");
+  await page.fill("#cy-name", "Synthetic run");
+  await page.click("#cy-add-hold");
+  await page.fill('[data-path="steps.0.temp"]', "90");
+  await page.fill('[data-path="steps.0.time"]', "10");
+  await page.locator('[data-path="steps.0.forever"]').check();
+  await page.locator('[data-path="steps.0.forever"]').focus();
+  await page.keyboard.press("Control+z");
+  check(!(await page.locator('[data-path="steps.0.forever"]').isChecked()), "Checkbox shortcut did not undo program edit");
+  await page.click("#cy-add-hold");
+  await page.fill('[data-path="steps.1.temp"]' , "60");
+  await page.fill('[data-path="steps.1.time"]', "20");
+  await page.click("#cy-add-goto");
+  await page.click("#cy-undo");
+  check(await page.evaluate(() => document.activeElement.dataset.path) === "steps.1.kind", "Undo adding last step did not focus nearest survivor");
+  await page.click("#cy-redo");
+  check(await page.evaluate(() => document.activeElement.dataset.path) === "steps.2.kind", "Redo adding last step lost focus");
+  await page.fill('[data-path="steps.2.target"]', "1");
+  await page.fill('[data-path="steps.2.repeats"]', "2");
+  await page.locator('[data-path="steps.2.repeats"]').blur();
+  check((await page.locator("#cy-estimate").textContent()).includes("ramp time 0:50"), "Loop return ramps missing");
+  await page.click('[data-action="down"][data-index="0"]');
+  check(await page.inputValue('[data-path="steps.2.target"]') === "1", "Interior move changed loop membership");
+  check(await page.evaluate(() => document.activeElement.dataset.index) === "1", "Move lost focus");
+  await page.click("#cy-undo");
+  check(await page.inputValue('[data-path="steps.0.temp"]') === "90", "Undo did not restore order");
+  await page.click("#cy-redo");
+  check(await page.inputValue('[data-path="steps.0.temp"]') === "60", "Redo did not restore order");
+  await page.locator("#cy-save").focus();
+  await page.keyboard.press("Control+z");
+  check(await page.inputValue('[data-path="steps.0.temp"]') === "90", "Keyboard undo failed");
+  await page.click('[data-action="up"][data-index="2"]');
+  check(await page.inputValue('[data-path="steps.1.target"]') === "1", "GOTO move failed");
+  await page.click("#cy-undo");
+  await page.fill('[data-path="steps.0.temp"]', "85");
+  await page.locator('[data-path="steps.0.temp"]').blur();
+  await page.click("#cy-undo");
+  check(await page.inputValue('[data-path="steps.0.temp"]') === "90", "Field commit undo failed");
+  await page.click("#cy-save");
+  const download = page.waitForEvent("download");
+  await page.click("#cy-export");
+  check((await download).suggestedFilename() === "cycler-programs.json", "Export filename");
+  const incoming = { format: "notebook-desk-cycler", version: 1, programs: {
+    constructor: { name: "constructor", volume: "", lid: "", rampRate: "2", steps: [{kind:"hold",temp:"50",time:"10",forever:false}] },
+    "Synthetic run": { name: "Synthetic run", volume: "", lid: "", steps: [{kind:"hold",temp:"30",time:"10",forever:false}] },
+  }};
+  const upload = async data => {
+    await page.locator("#cy-import-file").setInputFiles({ name: "programs.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+    await page.waitForFunction(() => document.getElementById("cy-import-file").value === "");
+  };
+  page.once("dialog", d => d.dismiss());
+  await upload(incoming);
+  check((await page.locator("#cy-status").textContent()).includes("Imported 1, replaced 0, skipped 1"), "Keep collision result");
+  page.once("dialog", d => d.accept());
+  await upload(incoming);
+  check((await page.locator("#cy-status").textContent()).includes("replaced 2"), "Replace collision result");
+  const savedText = () => page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith("cycler:v1"))));
+  const before = await savedText();
+  await upload({ ...incoming, version: 2 });
+  check(await savedText() === before, "Invalid import changed storage");
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    window.restoreWrites = () => { Storage.prototype.setItem = original; };
+    Storage.prototype.setItem = function(key, value) { if (key.endsWith("cycler:v1")) throw Error("refused"); return original.call(this, key, value); };
+  });
+  page.once("dialog", d => d.accept());
+  await upload(incoming);
+  check((await page.locator("#cy-status").textContent()).includes("Could not save"), "Refused import write hidden");
+  check(await savedText() === before, "Refused import changed storage");
+  await page.evaluate(() => window.restoreWrites());
+  check(await page.locator("html").evaluate(e => e.scrollWidth <= e.clientWidth + 1), "Cycler page overflows");
+}
+
   const errors = [];
   for (const width of part === "startup" ? [] : [part]) {
     const context = await driver.context().browser().newContext({viewport: {width, height: 860}, hasTouch: width === 375, acceptDownloads: true});

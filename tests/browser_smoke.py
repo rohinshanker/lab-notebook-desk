@@ -1,6 +1,7 @@
 """Exercise an actual Playwright CLI pull and reader using an intercepted synthetic tenant."""
 
 import json
+import os
 import struct
 import subprocess
 import sys
@@ -57,7 +58,7 @@ def check(workspace):
                   {"value": {"type": "STRING", "rawValue": "#VALUE!"}, "error": {"type": "Value error"}}, {}]]}}}
     url = "https://desk-smoke.benchling.com/member/f/etr_Demo-inventory/edit"
     cli = ["playwright-cli", "-s=" + session_name(workspace)]
-    run(*cli, "open", "about:blank", cwd=workspace)
+    run(*cli, "open", "about:blank", "--browser=" + os.environ.get("DESK_TEST_BROWSER", "chromium"), cwd=workspace)
     try:
         mock = """async page => {
           await page.route("https://desk-smoke.benchling.com/**", route => {
@@ -127,7 +128,7 @@ def check(workspace):
                 raise RuntimeError("Browser checks did not finish: " + output)
             # The Figure Creator and Explorer checks run in parts, each well within the time limit.
             figure_test = (ROOT / "tests/figure-browser.js").read_text(encoding="utf-8")
-            for part in (1280, 375, "startup"):
+            for part in (1280, 375, "startup", "editing"):
                 script = f"page => ({figure_test})(page, {json.dumps(local)}, {json.dumps(str(workspace))}, {json.dumps(part)})"
                 if run(*cli, "--raw", "run-code", script, cwd=workspace, timeout=110).strip().strip('"') != "ok":
                     raise RuntimeError(f"Figure Creator checks did not finish: {part}")

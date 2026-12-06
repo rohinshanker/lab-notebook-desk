@@ -21,6 +21,7 @@ import { workspaceStorageKey } from "./workspace-storage.js";
 export { TEMPLATES };
 export const STORAGE_KEY = workspaceStorageKey("notebook-desk:cycler:v1");
 export const MAX_STEPS = 30;
+export const DEFAULT_RAMP_RATE = "3";
 // Sanity bounds for typed values, not instrument specifications.
 export const LIMITS = {
   temp: [0, 100],
@@ -29,6 +30,7 @@ export const LIMITS = {
   seconds: [1, 99 * 3600 + 59 * 60 + 59],
   repeats: [1, 999],
   name: 40,
+  rampRate: [0.1, 20],
 };
 
 // ---------------------------------------------------------------- drafts
@@ -82,7 +84,7 @@ export function normalizeDraft(raw) {
     .filter((s) => s && (s.kind === "hold" || s.kind === "goto"))
     .slice(0, MAX_STEPS)
     .map((s) => (s.kind === "hold" ? holdStep(str(s.temp), str(s.time), s.forever === true) : gotoStep(str(s.target), str(s.repeats))));
-  return { name: str(raw.name), volume: str(raw.volume), lid: str(raw.lid), steps };
+  return { name: str(raw.name), volume: str(raw.volume), lid: str(raw.lid), steps, ...(raw.rampRate === undefined ? {} : { rampRate: str(raw.rampRate) }) };
 }
 
 /** Inserts `step` at `index`, renumbering GOTO targets at or after it. */
@@ -117,6 +119,81 @@ export function changeKind(draft, index, kind) {
   const steps = draft.steps.slice();
   steps[index] = kind === "goto" ? gotoStep() : holdStep();
   return { ...draft, steps };
+}
+
+/** Interior swaps preserve loop membership; boundary swaps follow target identity. */
+export function moveStep(draft, index, direction) {
+  const to = index + direction;
+  if (![-1, 1].includes(direction) || index < 0 || to < 0 || index >= draft.steps.length || to >= draft.steps.length) {
+    return { error: "This step cannot move further." };
+  }
+  const order = draft.steps.map((_, i) => i);
+  [order[index], order[to]] = [order[to], order[index]];
+  const steps = order.map(old => {
+    const step = draft.steps[old];
+    const target = parseInteger(step.target);
+    if (step.kind !== "goto" || target < 1 || target > order.length || target === null) return step;
+    const inside = position => position >= target - 1 && position < old;
+    const nextTarget = inside(index) && inside(to) ? target : order.indexOf(target - 1) + 1;
+    return { ...step, target: String(nextTarget) };
+  });
+  const next = { ...draft, steps };
+  // Compare by step identity and field so existing unfinished inputs may move.
+  const identity = (e, positions) => e.path.replace(/^steps\.(\d+)\./, (_, i) => `steps.${positions[Number(i)]}.`);
+  const previous = validate(draft);
+  const following = validate(next);
+  const before = new Set(previous.errors.map(e => identity(e, draft.steps.map((_, i) => i))));
+  const added = following.errors.find(e => !before.has(identity(e, order)));
+  if (added) return { error: `Cannot move: ${added.message}` };
+  const rangeChanges = [];
+  const previousLoops = loopsOf(previous.program);
+  const nextLoops = new Map(loopsOf(following.program).map(loop => [loop.goto - 1, loop]));
+  for (const loop of previousLoops) {
+    const at = order.indexOf(loop.goto - 1);
+    const nextLoop = nextLoops.get(at);
+    if (!nextLoop || (loop.first === nextLoop.first && loop.last === nextLoop.last)) continue;
+    rangeChanges.push(`The loop at step ${at + 1} now repeats ${rangeLabel(nextLoop.first, nextLoop.last)} (was ${rangeLabel(loop.first, loop.last)}).`);
+  }
+  return { draft: next, rangeChanges };
+}
+
+export function describeMove(index, direction, result) {
+  return [`Moved step ${index + 1} to position ${index + direction + 1}.`, ...result.rangeChanges].join(" ");
+}
+
+/** In-memory snapshots, bounded to 50 committed program edits. */
+export function createHistory(initial) {
+  let present = structuredClone(initial);
+  const past = [], future = [];
+  let action = "";
+  return {
+    get canUndo() { return past.length > 0; },
+    get canRedo() { return future.length > 0; },
+    get action() { return action; },
+    commit(next, detail = "") {
+      if (JSON.stringify(next) === JSON.stringify(present)) return;
+      past.push({ draft: present, action: detail });
+      if (past.length > 50) past.shift();
+      present = structuredClone(next);
+      future.length = 0;
+    },
+    undo() {
+      if (!past.length) return null;
+      const entry = past.pop();
+      future.push({ draft: present, action: entry.action });
+      present = entry.draft;
+      action = entry.action;
+      return structuredClone(present);
+    },
+    redo() {
+      if (!future.length) return null;
+      const entry = future.pop();
+      past.push({ draft: present, action: entry.action });
+      present = entry.draft;
+      action = entry.action;
+      return structuredClone(present);
+    },
+  };
 }
 
 // ---------------------------------------------------------------- parsing
@@ -185,6 +262,10 @@ export function validate(draft) {
   const volume = optional("volume", draft.volume, "Volume", LIMITS.volume, 0, "µl");
   const lid = optional("lid", draft.lid, "Lid temperature", LIMITS.lid, 1, "°C");
 
+  const rampRate = parseDecimal(draft.rampRate ?? DEFAULT_RAMP_RATE, 1);
+  if (rampRate === null || rampRate < LIMITS.rampRate[0] || rampRate > LIMITS.rampRate[1]) {
+    fail("rampRate", "Ramp rate must be 0.1–20 °C per second with at most one decimal.");
+  }
   const n = draft.steps.length;
   if (!draft.steps.some((s) => s.kind === "hold")) fail("steps", "Add at least one temperature step.");
   if (n > MAX_STEPS) fail("steps", `A program can have at most ${MAX_STEPS} steps.`);
@@ -235,7 +316,7 @@ export function validate(draft) {
     }
   });
 
-  return { program: { name, volume, lid, steps }, errors };
+  return { program: { name, volume, lid, steps, rampRate }, errors };
 }
 
 // ---------------------------------------------------------------- program facts
@@ -275,6 +356,40 @@ export function holdTime(program) {
   return { seconds, complete, forever: program.steps.some((s) => s.kind === "hold" && s.forever) };
 }
 
+/** Estimate finite hold and ramp seconds, excluding initial heat-up.
+ * Valid programs contain disjoint loops. Each repeated block adds its internal
+ * transitions and its last-to-first transition once per extra pass.
+ */
+export function estimateTime(program) {
+  const hold = holdTime(program);
+  const rate = program.rampRate === undefined ? Number(DEFAULT_RAMP_RATE) : program.rampRate;
+  let distance = 0, previous = null;
+  let complete = hold.complete && Number.isFinite(rate) && rate >= 0.1 && rate <= 20;
+  for (const step of program.steps) {
+    if (step.kind !== "hold") {
+      if (step.target === null || step.repeats === null) complete = false;
+      continue;
+    }
+    if (step.temp === null) complete = false;
+    else if (previous !== null) distance += Math.abs(step.temp - previous);
+    previous = step.temp;
+    if (step.forever) break;
+  }
+  for (const loop of loopsOf(program)) {
+    const holds = program.steps.slice(loop.first - 1, loop.last).filter(s => s.kind === "hold");
+    if (!holds.length || holds.some(s => s.temp === null)) { complete = false; continue; }
+    let cycle = Math.abs(holds.at(-1).temp - holds[0].temp);
+    for (let i = 1; i < holds.length; i++) cycle += Math.abs(holds[i].temp - holds[i - 1].temp);
+    distance += cycle * loop.repeats;
+  }
+  const ramp = complete ? distance / rate : null;
+  return { hold: hold.seconds, ramp, total: ramp === null ? null : hold.seconds + ramp, complete, forever: hold.forever, rate };
+}
+
+function rangeLabel(first, last) {
+  return first === last ? `step ${first}` : `steps ${first}–${last}`;
+}
+
 function stepRange(first, last) {
   return first === last ? `step ${first} runs` : `steps ${first}–${last} run`;
 }
@@ -285,10 +400,10 @@ export function describeLoop(loop) {
 }
 
 export function describeTime(program) {
-  const t = holdTime(program);
-  if (!t.complete) return "Hold time: incomplete until every time is valid.";
+  const t = estimateTime(program);
+  if (!t.complete) return "Run time estimate incomplete until all steps and the ramp rate are valid.";
   const tail = t.forever ? ", then the final hold continues until stopped" : "";
-  return `Hold time ${formatDuration(t.seconds)}${tail} (ramps not included).`;
+  return `Estimated run time ${formatDuration(t.total)}${tail}: hold time ${formatDuration(t.hold)}, ramp time ${formatDuration(t.ramp)} at ${t.rate} °C/s. Initial heat-up is excluded.`;
 }
 
 /** One-line text alternative for the diagram. */
@@ -401,6 +516,83 @@ export function withEarlyEdits(draft, fields) {
   return next;
 }
 
+export const TRANSFER_FORMAT = "notebook-desk-cycler";
+export const MAX_IMPORT_BYTES = 1024 * 1024;
+export const MAX_IMPORT_PROGRAMS = 100;
+export const MAX_FIELD_LENGTH = 128;
+
+export function exportPrograms(saved) {
+  return JSON.stringify({ format: TRANSFER_FORMAT, version: 1, programs: saved }, null, 2);
+}
+
+/** Export-specific reasons for refusing an otherwise unimportable download. */
+export function exportRefusal(saved) {
+  const entries = Object.entries(saved);
+  if (entries.length > MAX_IMPORT_PROGRAMS) return `Cannot export ${entries.length} saved programs: the export limit is ${MAX_IMPORT_PROGRAMS}.`;
+  for (const [name, draft] of entries) {
+    const fields = Object.entries(draft).filter(([key]) => key !== "steps")
+      .map(([key, value]) => [FIELD_LABELS[key] || key, value, key === "name" ? LIMITS.name : MAX_FIELD_LENGTH]);
+    draft.steps.forEach((step, i) => {
+      for (const [field, value] of Object.entries(step)) fields.push([`step ${i + 1} ${FIELD_LABELS[field] || field}`, value, MAX_FIELD_LENGTH]);
+    });
+    for (const [field, value, limit] of fields) {
+      if (typeof value === "string" && value.length > limit) return `Saved program “${name}” cannot be exported: ${field} exceeds ${limit} characters.`;
+    }
+    try { importPrograms(exportPrograms({ [name]: draft })); }
+    catch (error) { return `Saved program “${name}” cannot be exported: ${error.message}`; }
+  }
+  if (new TextEncoder().encode(exportPrograms(saved)).length > MAX_IMPORT_BYTES) return "Cannot export saved programs: the JSON file exceeds the 1 MiB export limit.";
+  return null;
+}
+
+/** Strictly validates the entire file before any saved program is changed. */
+export function importPrograms(text) {
+  if (new TextEncoder().encode(text).length > MAX_IMPORT_BYTES) throw Error("The file is larger than 1 MiB.");
+  let data;
+  try { data = JSON.parse(text); } catch { throw Error("Choose a valid JSON file."); }
+  const object = x => x && typeof x === "object" && !Array.isArray(x);
+  const keys = (x, allowed) => Object.keys(x).every(k => allowed.includes(k));
+  if (!object(data) || data.format !== TRANSFER_FORMAT || data.version !== 1 || !keys(data, ["format", "version", "programs"])) {
+    throw Error("This file is not cycler format version 1.");
+  }
+  if (!object(data.programs)) throw Error("Programs must be a named collection.");
+  const entries = Object.entries(data.programs);
+  if (entries.length > MAX_IMPORT_PROGRAMS) throw Error("Import at most 100 programs at once.");
+  const result = Object.create(null);
+  for (const [name, raw] of entries) {
+    if (!name.trim() || name !== name.trim() || name.length > LIMITS.name) throw Error("Every program needs a name of 1–40 characters without outer spaces.");
+    if (!object(raw) || !keys(raw, ["name", "volume", "lid", "rampRate", "steps"]) ||
+        ["name", "volume", "lid"].some(k => typeof raw[k] !== "string" || raw[k].length > (k === "name" ? LIMITS.name : MAX_FIELD_LENGTH)) || raw.name.trim() !== name ||
+        (raw.rampRate !== undefined && (typeof raw.rampRate !== "string" || raw.rampRate.length > MAX_FIELD_LENGTH)) || !Array.isArray(raw.steps) || raw.steps.length > MAX_STEPS) {
+      throw Error(`Program “${name}” has invalid fields or too many steps.`);
+    }
+    for (const step of raw.steps) {
+      if (!object(step) || (step.kind === "hold"
+        ? !keys(step, ["kind", "temp", "time", "forever"]) || typeof step.temp !== "string" || typeof step.time !== "string" || typeof step.forever !== "boolean"
+        : step.kind !== "goto" || !keys(step, ["kind", "target", "repeats"]) || typeof step.target !== "string" || typeof step.repeats !== "string")) {
+        throw Error(`Program “${name}” has an invalid step.`);
+      }
+      if (Object.values(step).some(value => typeof value === "string" && value.length > MAX_FIELD_LENGTH)) {
+        throw Error(`Program “${name}” has a field longer than 128 characters.`);
+      }
+    }
+    result[name] = normalizeDraft(raw);
+  }
+  return result;
+}
+
+/** Merge into the freshest saved collection inside commitStore's transaction. */
+export function mergePrograms(saved, incoming, replace) {
+  const counts = { imported: 0, replaced: 0, skipped: 0 };
+  for (const [name, draft] of Object.entries(incoming)) {
+    const exists = Object.hasOwn(saved, name);
+    if (exists && !replace) { counts.skipped++; continue; }
+    counts[exists ? "replaced" : "imported"]++;
+    saved[name] = draft;
+  }
+  return counts;
+}
+
 // ---------------------------------------------------------------- layout
 
 const LIGHT_BLUE = "#a9bef7";
@@ -500,7 +692,13 @@ export function layout(program) {
   });
   const solidX = [...new Set(loops.flatMap((l) => [l.x1, l.x2]))];
 
-  const footerLines = [...loopsOf(program).map(describeLoop), describeTime(program)];
+  const estimate = estimateTime(program);
+  const timeLines = estimate.complete ? [
+    `Estimated run time ${formatDuration(estimate.total)}; hold time ${formatDuration(estimate.hold)}.`,
+    `Ramp time ${formatDuration(estimate.ramp)} at ${estimate.rate} °C/s; initial heat-up excluded.`,
+    ...(estimate.forever ? ["The final hold then continues until stopped."] : []),
+  ] : [describeTime(program)];
+  const footerLines = [...loopsOf(program).map(describeLoop), ...timeLines];
   const footerY = plotBottom + 8;
   const height = footerY + footerLines.length * G.lineH + 10;
   if (steps.length === 0) x = width - G.pad - G.endW;
@@ -720,7 +918,7 @@ export function draw(ctx, lay, { selected = -1 } = {}) {
 
 export const MIN_SCREEN_SCALE = 0.8;
 export const MAX_SCREEN_SCALE = 1.4;
-const FIELD_LABELS = { temp: "Temperature (°C)", time: "Time (seconds or m:ss)", target: "GOTO step", repeats: "Extra repeats" };
+const FIELD_LABELS = { name: "Name", volume: "Volume", lid: "Lid", rampRate: "Ramp rate", kind: "Type", forever: "Forever", temp: "Temperature (°C)", time: "Time (seconds or m:ss)", target: "GOTO step", repeats: "Extra repeats" };
 
 /** Wires the editor page. `root` is the document; returns a small test handle. */
 export function createCycler(root = document, { storage = localStorage, devicePixelRatio = window.devicePixelRatio || 1 } = {}) {
@@ -728,12 +926,15 @@ export function createCycler(root = document, { storage = localStorage, devicePi
   const ui = {
     canvas: $("cy-canvas"), scroll: $("cy-scroll"), steps: $("cy-steps"), errors: $("cy-errors"),
     status: $("cy-status"), name: $("cy-name"), volume: $("cy-volume"), lid: $("cy-lid"),
-    open: $("cy-open"), save: $("cy-save"), remove: $("cy-delete"), fresh: $("cy-new"),
+    rampRate: $("cy-ramp-rate"), estimate: $("cy-estimate"), open: $("cy-open"), save: $("cy-save"), remove: $("cy-delete"), fresh: $("cy-new"),
     png: $("cy-png"), addHold: $("cy-add-hold"), addGoto: $("cy-add-goto"), summary: $("cy-summary"),
   };
   const store = readStore(storage);
+  let history;
+  const undo = $("cy-undo"), redo = $("cy-redo");
   let draft = store.draft || emptyDraft();
   let selected = -1;
+  let renderingSteps = false;
   let current = { program: null, errors: [], layout: null };
 
   // True while the status line reports a storage failure, so the next good
@@ -788,6 +989,7 @@ export function createCycler(root = document, { storage = localStorage, devicePi
     el.value = value;
     el.dataset.path = path;
     el.autocomplete = "off";
+    el.maxLength = MAX_FIELD_LENGTH;
     Object.assign(el, attrs);
     return el;
   }
@@ -818,6 +1020,7 @@ export function createCycler(root = document, { storage = localStorage, devicePi
   }
 
   function renderSteps() {
+    renderingSteps = true;
     ui.steps.replaceChildren();
     draft.steps.forEach((s, i) => {
       const li = root.createElement("li");
@@ -866,15 +1069,20 @@ export function createCycler(root = document, { storage = localStorage, devicePi
       const actions = root.createElement("div");
       actions.className = "cy-step-actions";
       actions.append(
+        Object.assign(button("Move up", "up", i, `Move step ${i + 1} up`), { disabled: i === 0 }),
+        Object.assign(button("Move down", "down", i, `Move step ${i + 1} down`), { disabled: i === draft.steps.length - 1 }),
         button("Insert", "insert", i, `Insert a temperature step before step ${i + 1}`),
         button("Remove", "remove", i, `Remove step ${i + 1}`),
       );
       li.append(num, kind, fields, actions);
       ui.steps.append(li);
     });
+    renderingSteps = false;
   }
 
   function update() {
+    undo.disabled = !history?.canUndo;
+    redo.disabled = !history?.canRedo;
     const { program, errors } = validate(draft);
     current = { program, errors, layout: layout(program) };
     ui.errors.replaceChildren(...errors.map((e) => {
@@ -892,6 +1100,9 @@ export function createCycler(root = document, { storage = localStorage, devicePi
       const s = program.steps[Number(el.dataset.passesFor)];
       el.textContent = s && s.repeats !== null ? `= ${s.repeats + 1} passes total` : "";
     }
+    for (const el of root.querySelectorAll('[data-path$=".time"]')) {
+      el.disabled = draft.steps[Number(el.dataset.path.split(".")[1])]?.forever === true;
+    }
     for (const el of root.querySelectorAll("[data-time-for]")) {
       const i = Number(el.dataset.timeFor);
       const seconds = program.steps[i]?.seconds;
@@ -902,6 +1113,7 @@ export function createCycler(root = document, { storage = localStorage, devicePi
     ui.png.disabled = errors.length > 0;
     ui.png.title = errors.length ? "Fix the listed problems to download a PNG" : "Download the diagram as a PNG";
     ui.summary.textContent = describeProgram(program);
+    ui.estimate.textContent = describeTime(program);
     paint();
   }
 
@@ -925,11 +1137,13 @@ export function createCycler(root = document, { storage = localStorage, devicePi
 
   /** Shows `next`; `persist: false` leaves the stored draft alone. */
   function loadDraft(next, message, { persist = true, storageError = false } = {}) {
+    history?.commit(next, "program replacement");
     draft = next;
     selected = -1;
     ui.name.value = draft.name;
     ui.volume.value = draft.volume;
     ui.lid.value = draft.lid;
+    ui.rampRate.value = draft.rampRate ?? DEFAULT_RAMP_RATE;
     renderSteps();
     update();
     // A refused write's error outranks the caller's message, and keeps recovery reportable.
@@ -937,7 +1151,8 @@ export function createCycler(root = document, { storage = localStorage, devicePi
     if (message && stored) setStatus(message, { storageError });
   }
 
-  function edit(next, { rerender = false, focusPath = "" } = {}) {
+  function edit(next, { rerender = false, focusPath = "", commit = true } = {}) {
+    if (commit) history.commit(next);
     draft = next;
     if (rerender) renderSteps();
     update();
@@ -970,10 +1185,11 @@ export function createCycler(root = document, { storage = localStorage, devicePi
   root.addEventListener("input", (e) => {
     const path = e.target.dataset?.path;
     if (!path || e.target.tagName === "SELECT" || e.target.type === "checkbox") return;
-    edit(setField(path, e.target.value));
+    edit(setField(path, e.target.value), { commit: false });
   });
 
   root.addEventListener("change", (e) => {
+    if (renderingSteps || !e.target.isConnected) return;
     const path = e.target.dataset?.path;
     if (!path) return;
     const i = Number(path.split(".")[1]);
@@ -983,9 +1199,10 @@ export function createCycler(root = document, { storage = localStorage, devicePi
       if (seconds !== null && seconds >= LIMITS.seconds[0] && seconds <= LIMITS.seconds[1]) {
         e.target.value = formatDuration(seconds);
         edit(setField(path, e.target.value));
-      }
+      } else edit(setField(path, e.target.value));
     } else if (path.endsWith(".kind")) edit(changeKind(draft, i, e.target.value), { rerender: true, focusPath: `steps.${i}.${e.target.value === "goto" ? "target" : "temp"}` });
-    else if (path.endsWith(".forever")) edit(setField(path, e.target.checked), { rerender: true, focusPath: path });
+    else if (path.endsWith(".forever")) edit(setField(path, e.target.checked), { focusPath: path });
+    else { history.commit(draft); update(); }
   });
 
   root.addEventListener("focusin", (e) => {
@@ -997,7 +1214,17 @@ export function createCycler(root = document, { storage = localStorage, devicePi
     const b = e.target.closest("button[data-action]");
     if (!b) return;
     const i = Number(b.dataset.index);
-    if (b.dataset.action === "insert") {
+    if (["up", "down"].includes(b.dataset.action)) {
+      const direction = b.dataset.action === "up" ? -1 : 1;
+      const moved = moveStep(draft, i, direction);
+      if (moved.error) return setStatus(moved.error);
+      selected = i + direction;
+      edit(moved.draft, { rerender: true });
+      const control = ui.steps.querySelector(`button[data-action="${b.dataset.action}"][data-index="${selected}"]`);
+      // At an end the requested direction is disabled; focus the opposite move.
+      (control.disabled ? ui.steps.querySelector(`button[data-action="${direction < 0 ? "down" : "up"}"][data-index="${selected}"]`) : control).focus();
+      setStatus(describeMove(i, direction, moved));
+    } else if (b.dataset.action === "insert") {
       if (draft.steps.length >= MAX_STEPS) return setStatus(`A program can have at most ${MAX_STEPS} steps.`);
       selected = i;
       edit(insertStep(draft, i, holdStep()), { rerender: true, focusPath: `steps.${i}.temp` });
@@ -1032,6 +1259,35 @@ export function createCycler(root = document, { storage = localStorage, devicePi
     select(i);
   });
 
+  function travel(direction) {
+    history.commit(draft);
+    const next = history[direction]();
+    if (!next) return;
+    const changed = Array.from({ length: Math.max(next.steps.length, draft.steps.length) }, (_, i) => i)
+      .findIndex(i => JSON.stringify(next.steps[i]) !== JSON.stringify(draft.steps[i]));
+    // Do not add the restored snapshot back to history.
+    const changedField = ["name", "volume", "lid", "rampRate"].find(key => next[key] !== draft[key]);
+    const activeHistory = history;
+    history = null;
+    const action = direction === "undo" ? "Undid" : "Redid";
+    const detail = activeHistory.action || (changedField ? `${FIELD_LABELS[changedField]} edit` : next.steps.length !== draft.steps.length
+      ? `program edit; restored ${next.steps.length} steps at position ${Math.min(changed + 1, Math.max(1, next.steps.length))}` : `edit at step ${Math.max(0, changed) + 1}`);
+    loadDraft(next, `${action} ${detail}.`);
+    history = activeHistory;
+    update();
+    const at = Math.min(Math.max(0, changed), draft.steps.length - 1);
+    (changed < 0 && changedField ? ui[changedField] : at < 0 ? ui.addHold : ui.steps.querySelector(`[data-path="steps.${at}.kind"]`)).focus();
+  }
+  undo.addEventListener("click", () => travel("undo"));
+  redo.addEventListener("click", () => travel("redo"));
+  root.addEventListener("keydown", e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target.closest?.('input[type="text"], input:not([type]), textarea, [contenteditable=true]')) return;
+    const key = e.key.toLowerCase();
+    if (key !== "z" && !(key === "y" && e.ctrlKey)) return;
+    e.preventDefault();
+    travel(key === "y" || e.shiftKey ? "redo" : "undo");
+  });
+
   ui.fresh.addEventListener("click", () => {
     if (unsavedWouldBeLost()) return;
     refreshOpenList();
@@ -1050,6 +1306,7 @@ export function createCycler(root = document, { storage = localStorage, devicePi
   ui.save.addEventListener("click", () => {
     const key = draft.name.trim();
     if (!key) return setStatus("Enter a name before saving.");
+    if (draft.name.length > LIMITS.name) return setStatus("Name must be at most 40 characters before saving.");
     const value = openValue("saved", key);
     const existed = Object.hasOwn(currentSaved(storage, store.saved), key);
     // Replacing asks first unless this program was opened from, or last saved as, that entry.
@@ -1082,6 +1339,41 @@ export function createCycler(root = document, { storage = localStorage, devicePi
     refreshOpenList(ui.open.value);
   });
 
+  $("cy-export").addEventListener("click", () => {
+    const saved = currentSaved(storage, store.saved);
+    const count = Object.keys(saved).length;
+    if (!count) return setStatus("There are no saved programs to export.");
+    const refusal = exportRefusal(saved);
+    if (refusal) return setStatus(refusal);
+    const text = exportPrograms(saved);
+    downloadBlob(root, new Blob([text], { type: "application/json" }), "cycler-programs.json");
+    setStatus(`Exported ${count} saved ${count === 1 ? "program" : "programs"}.`);
+  });
+  const fileInput = $("cy-import-file");
+  $("cy-import").addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    try {
+      if (file.size > MAX_IMPORT_BYTES) throw Error("The file is larger than 1 MiB.");
+      const incoming = importPrograms(await file.text());
+      const saved = currentSaved(storage, store.saved);
+      const collisions = Object.keys(incoming).filter(name => Object.hasOwn(saved, name));
+      const replace = collisions.length > 0 && root.defaultView.confirm(
+        `${collisions.length} imported ${collisions.length === 1 ? "name is" : "names are"} already saved. Replace ${collisions.length === 1 ? "it" : "them"}? Cancel keeps the saved programs and imports the rest.`);
+      let counts;
+      const error = commitSaved(current => { counts = mergePrograms(current, incoming, replace); });
+      if (error) return setStatus(error, { storageError: true });
+      refreshOpenList(ui.open.value);
+      setStatus(`Imported ${counts.imported}, replaced ${counts.replaced}, skipped ${counts.skipped}. Import changes saved programs and cannot be undone.`);
+    } catch (error) {
+      setStatus(`Not imported. ${error.message}`);
+    } finally {
+      fileInput.value = "";
+      $("cy-import").focus();
+    }
+  });
+
   ui.png.addEventListener("click", () => {
     const lay = current.layout;
     const scale = 2;
@@ -1099,12 +1391,14 @@ export function createCycler(root = document, { storage = localStorage, devicePi
     }, "image/png");
   });
 
-  for (const [el, key] of [[ui.name, "name"], [ui.volume, "volume"], [ui.lid, "lid"]]) el.dataset.path = key;
+  for (const [el, key] of [[ui.name, "name"], [ui.volume, "volume"], [ui.lid, "lid"], [ui.rampRate, "rampRate"]]) el.dataset.path = key;
 
   root.defaultView.addEventListener("resize", () => current.layout && paint());
   refreshOpenList();
   const start = startupLoad(store);
-  loadDraft(withEarlyEdits(draft, { name: ui.name, volume: ui.volume, lid: ui.lid }), start.message, start);
+  loadDraft(withEarlyEdits(draft, { name: ui.name, volume: ui.volume, lid: ui.lid, rampRate: ui.rampRate }), start.message, start);
+  history = createHistory(draft);
+  update();
   return { get draft() { return draft; }, get current() { return current; } };
 }
 

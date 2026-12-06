@@ -169,6 +169,8 @@
 
 .cy-step-actions {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 180px;
   gap: 4px;
 }
 
@@ -225,7 +227,7 @@ input[aria-invalid="true"] {
 
   .cy-step {
     grid-template-columns: 28px minmax(0, 1fr) auto;
-    grid-template-areas: "num kind actions" "fields fields fields";
+    grid-template-areas: "num kind kind" "fields fields fields" "actions actions actions";
     padding: 6px 4px;
   }
 
@@ -243,7 +245,7 @@ input[aria-invalid="true"] {
   }
 }
 
-.cy-time-as:not(:empty) {
+.cy-time-as {
   font-weight: bold;
   min-width: 4.5em;
 }
@@ -251,7 +253,17 @@ input[aria-invalid="true"] {
 /* Touch: the Open menu and the Forever row match the 32px buttons (theme.css). */
 @media (pointer: coarse) {
   .cy-toolbar select,
+  #cy-ramp-rate,
   .cy-check {
     min-height: 32px;
   }
+}
+
+.cy-step-actions button { min-height: 32px; }
+@media (max-width: 759px) { .cy-step-actions { max-width: none; } }
+
+/* Range changes must remain readable on a phone. */
+#cy-status {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

@@ -20,10 +20,15 @@
     <nav class="cy-toolbar" aria-label="Program">
       <a class="button" href="figures.html"><img class="icon" src="assets/icons/paint_file.ico" alt="">All figure tools</a>
       <button type="button" id="cy-new">New</button>
+      <button type="button" id="cy-undo" disabled>Undo</button>
+      <button type="button" id="cy-redo" disabled>Redo</button>
       <label class="cy-visually-hidden" for="cy-open">Open a template or saved program</label>
       <select id="cy-open"></select>
       <button type="button" id="cy-save"><img class="icon" src="/assets/icons/floppy_drive_3-5.ico" alt="" width="16" height="16">Save</button>
       <button type="button" id="cy-delete" disabled>Delete saved</button>
+      <button type="button" id="cy-export">Export saved</button>
+      <button type="button" id="cy-import">Import saved</button>
+      <input type="file" id="cy-import-file" accept=".json,application/json" aria-label="Import saved programs JSON" hidden>
       <button type="button" id="cy-png">Download PNG</button>
       <a class="button cy-reader-link" href="/#reader"><img class="icon" src="/assets/icons/notepad.ico" alt="" width="16" height="16">Reader</a>
     </nav>
@@ -39,12 +44,14 @@
       <fieldset class="cy-program">
         <legend>Program</legend>
         <label class="cy-field cy-name"><span>Name</span><input type="text" id="cy-name" autocomplete="off" maxlength="40"></label>
-        <label class="cy-field"><span>Volume</span><input type="text" id="cy-volume" inputmode="numeric" autocomplete="off"><span class="cy-unit">µl</span></label>
-        <label class="cy-field"><span>Lid</span><input type="text" id="cy-lid" inputmode="decimal" autocomplete="off"><span class="cy-unit">°C</span></label>
+        <label class="cy-field"><span>Volume</span><input type="text" maxlength="128" id="cy-volume" inputmode="numeric" autocomplete="off"><span class="cy-unit">µl</span></label>
+        <label class="cy-field"><span>Lid</span><input type="text" maxlength="128" id="cy-lid" inputmode="decimal" autocomplete="off"><span class="cy-unit">°C</span></label>
+        <label class="cy-field"><span>Ramp rate (°C/s)</span><input type="text" maxlength="128" id="cy-ramp-rate" value="3" inputmode="decimal" autocomplete="off"></label>
       </fieldset>
+      <p id="cy-estimate"></p>
       <fieldset class="cy-steps-box">
         <legend>Steps</legend>
-        <p class="cy-hint">A GOTO repeats the steps from its target through the step before it. Extra repeats count passes after the first: 19 x means 20 passes in total.</p>
+        <p class="cy-hint">A GOTO repeats the steps from its target through the step before it. Swapping two steps inside a loop keeps the same steps in that loop. Across a loop boundary, the target follows its original temperature step, and the move reports any changed loop range. Extra repeats count passes after the first: 19 x means 20 passes in total.</p>
         <ol class="cy-steps" id="cy-steps" aria-label="Steps"></ol>
         <div class="cy-add">
           <button type="button" id="cy-add-hold">Add temperature step</button>

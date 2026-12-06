@@ -34,8 +34,15 @@ The repository includes skills for **Benchling sign-in**, **notebook import** an
 
 [Add a figure tool](docs/figure-creators.md) · [Workspace commands](WORKSPACE.md) · [File icons and authoring tools](docs/file-icons.md) · [Artwork credits](public/assets/ATTRIBUTION.md)
 
+
+Cycler programs support Move up/down and per-page Undo/Redo (50 edits). GOTO targets follow the same hold after moving; holds between the target and its GOTO form the repeated range. Moves that introduce a new validation error are refused. Ctrl/Cmd+Z outside text fields undoes a program edit; Shift+Ctrl/Cmd+Z or Ctrl+Y redoes. Field edits enter history when committed.
+
+The ramp rate accepts 0.1–20 °C/s with one decimal, defaults to 3 °C/s for old programs, and is kept with the draft and saved programs. The time estimate includes every hold-to-hold ramp and loop return, excludes initial heat-up, and stops at a final Forever hold. Nested and overlapping loops remain unsupported.
+
+Export saved downloads all saved programs as versioned JSON. Import accepts up to 100 programs in a file no larger than 1 MiB; a structurally invalid program refuses the whole file. A single confirmation chooses replacement of colliding names or preservation of the saved programs. Import changes saved programs only and cannot be undone. Unfinished saved programs round-trip too; opening one shows its validation problems. Text fields are capped at 128 characters (names at 40). Export refuses collections exceeding the import size or count limits, so each downloaded JSON file can be imported.
+
 ## Checks
 
 Run `python3 -m unittest discover -s tests` then `node --test tests/*.test.mjs` and `node tools/icons.mjs check` from the checkout. The Python workflow tests use synthetic records and temporary directories. `tests/calculator-reference.json` holds the Unit Calculator's expected text, worked out with Python's `decimal`; after a deliberate change to its wording or rules, regenerate it with `python3 tests/calculator_reference.py`.
 
-With Chromium and Playwright CLI installed, run `python3 tests/browser_smoke.py` for a real browser check of a simulated Benchling import and the reader at four viewport widths, plus desktop and phone-sized figure downloads. Its synthetic tenant is intercepted inside the test browser.
+Install Node.js, Playwright CLI (`npm install -g @playwright/cli`) and its bundled Chromium (`playwright-cli install-browser chromium`). With these installed, run `python3 tests/browser_smoke.py` for a real browser check of a simulated Benchling import and the reader at four viewport widths, plus desktop and phone-sized figure downloads. Its synthetic tenant is intercepted inside the test browser. The harness opens bundled Chromium by default; set `DESK_TEST_BROWSER=webkit` to select another installed Playwright browser. It does not open the installed Google Chrome.
