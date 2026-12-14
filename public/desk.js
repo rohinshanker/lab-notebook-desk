@@ -6,6 +6,7 @@
 //   #files/<path> -> Explorer at that folder (an opaque /api/files path)
 //   #doc/<id>    -> a reader tab for that record
 //   #reader      -> a reader tab on the library's first document
+//   #protocols   -> a reader tab showing the Protocols group
 //   #figures or #figures/<tool> -> pinned Figure Creator and its editors
 //   #cycler -> legacy shortcut for the PCR cycle editor
 // The open tabs persist in sessionStorage, so a refresh restores them and a
@@ -18,6 +19,7 @@ import { figureTools } from "./figure-tools.js";
 import { workspaceStorageKey } from "./workspace-storage.js";
 
 export const PAGES = { explorer: "explorer.html", reader: "reader.html", figures: "figures.html" };
+export const PROTOCOLS_PAGE = `${PAGES.reader}#protocols`;
 export const STORAGE_KEY = workspaceStorageKey("notebook-desk:tabs");
 export const LIBRARY_URL = "api/library";
 const LABELS = { explorer: "Explorer", reader: "Notebook Reader", figures: "Figure Creator" };
@@ -70,6 +72,7 @@ export function routeFor(href, base) {
       return { kind: "explorer", url: path ? `${PAGES.explorer}?${new URLSearchParams({ path })}` : PAGES.explorer, id: null, shell: true };
     }
     if (url.hash === "#reader") return { kind: "reader", url: PAGES.reader, id: null, shell: true };
+    if (url.hash === "#protocols") return { kind: "reader", url: PROTOCOLS_PAGE, id: null, shell: true };
     if (url.hash === "#cycler" || url.hash === "#figures" || url.hash.startsWith("#figures/")) {
       const slug = url.hash === "#cycler" ? "pcr-cycle" : url.hash.slice("#figures/".length);
       const tool = figureTools.find((item) => item.id === slug);
@@ -85,9 +88,13 @@ export function routeFor(href, base) {
   return null;
 }
 
-/** The shell hash that reopens a tab of `kind` showing record `id`, or Explorer at folder `id` (null: wherever it is). */
+/**
+ * The shell hash that reopens a tab of `kind` showing record `id`, or Explorer
+ * at folder `id` (null: wherever it is); a reader on `page` PROTOCOLS_PAGE shows the Protocols group.
+ */
 export function hashFor(kind, id, page) {
-  if (kind === "reader") return id === null ? "#reader" : `#doc/${encodeURIComponent(id)}`;
+  if (kind === "reader" && id === null) return page === PROTOCOLS_PAGE ? "#protocols" : "#reader";
+  if (kind === "reader") return `#doc/${encodeURIComponent(id)}`;
   if (kind === "explorer") return id === null ? "" : `#files/${id}`;
   if (kind !== "figures") return "";
   const tool = figureTools.find((item) => item.page === page);
@@ -758,14 +765,27 @@ export function createDesk(root = document, { storage = sessionStorage, fetchImp
       navigate(source, route.url, true);
       return source;
     }
-    let tab = tabs.find((t) => t.kind === "reader" && currentId(t) === route.id);
+    let tab = tabs.find((t) => t.kind === "reader" && hashFor("reader", currentId(t), currentUrl(t)) === hashFor("reader", route.id, route.url));
+    const reused = Boolean(tab);
     if (!tab) tab = addTab(route.kind, route.url, { at: shown });
     if (!background) activate(tab, false);
     else {
       layout();
       save();
     }
+    // Opening the Protocols link again shows the list afresh, even in a tab left mid-search.
+    if (reused && route.url === PROTOCOLS_PAGE) rerunReaderRoute(tab);
     return tab;
+  }
+
+  /** Has a loaded reader show its own route again; a tab still loading shows it anyway. */
+  function rerunReaderRoute(tab) {
+    if (!tab.loaded) return;
+    try {
+      tab.frame.contentWindow.notebookReader?.route();
+    } catch {
+      // An error page holds no reader.
+    }
   }
 
   /** Navigates a loaded tab (Explorer, or the reader that asked) without reloading the shell. */

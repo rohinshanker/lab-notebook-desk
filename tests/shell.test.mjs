@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { dropIndex, fitTabs, moreLabel, movedLabel, promote } from "../public/desk.js";
+import { dropIndex, fitTabs, hashFor, moreLabel, movedLabel, promote, PROTOCOLS_PAGE, routeFor } from "../public/desk.js";
 import { formatTimestamp, listingStatus } from "../public/explorer.js";
 import { markReturn, returnEntry } from "../public/file-types.js";
 import { formatTimestamp as readerTimestamp } from "../public/reader.js";
@@ -49,6 +49,15 @@ test("Back to Explorer traverses only to the entry Explorer stamped and this pag
 // wide; the overflow button needs 5 while the list holds tabs.
 const room = (width) => (order, count) => count * 10 + (count < order.length ? 5 : 0) <= width;
 const pinned = (tab) => tab === "E" || tab === "F";
+
+test("#protocols opens a reader tab on the Protocols group and keeps that address", () => {
+  const base = "http://127.0.0.1:9/index.html";
+  assert.deepEqual(routeFor("/#protocols", base), { kind: "reader", url: "reader.html#protocols", id: null, shell: true });
+  assert.deepEqual(routeFor("reader.html#protocols", base), { kind: "reader", url: PROTOCOLS_PAGE, id: null, shell: false });
+  assert.equal(hashFor("reader", null, PROTOCOLS_PAGE), "#protocols");
+  assert.equal(hashFor("reader", null, "reader.html"), "#reader");
+  assert.equal(hashFor("reader", "a", PROTOCOLS_PAGE), "#doc/a", "a record wins over the page");
+});
 
 test("promote moves a listed tab to the end of the strip and leaves strip tabs alone", () => {
   const order = ["E", "F", "a", "b", "c"];

@@ -51,7 +51,7 @@ def setup_workspace(config_path, project, project_id=None):
         folder.mkdir(mode=0o700, exist_ok=True)
     identity = uuid.uuid4().hex
     config = {"workspace_id": identity, "project": project.strip(), "project_id": project_id or "local_" + identity,
-              "snapshots": "snapshots", "local_files": "files", "featured": [], "calculator_protocols": []}
+              "snapshots": "snapshots", "mirror": "benchling-text", "local_files": "files", "featured": [], "calculator_protocols": []}
     tmp = None
     try:
         with tempfile.NamedTemporaryFile(dir=config_path.parent, mode="w", encoding="utf-8", delete=False) as stream:
@@ -185,7 +185,7 @@ def create_workspace(source, destination, project, project_id=None):
     with tempfile.TemporaryDirectory(dir=destination.parent) as stage:
         build = Path(stage) / "workspace"
         build.mkdir()
-        for name in ("desk.py", "records.py", "catalog.py", "explorer.py", "workspace.py", "package.json", "WORKSPACE.md", "README.md", "AGENTS.md", "CLAUDE.md", "LICENSE", ".gitignore"):
+        for name in ("desk.py", "mirror.py", "records.py", "catalog.py", "explorer.py", "workspace.py", "package.json", "WORKSPACE.md", "README.md", "AGENTS.md", "CLAUDE.md", "LICENSE", ".gitignore"):
             shutil.copy2(source / name, build / name)
 
         def skip_private(path, names):

@@ -49,6 +49,12 @@
 
       <div class="panes">
         <nav id="library" class="library field" aria-label="Library">
+          <section id="protocol-group" class="protocols" aria-labelledby="protocols-toggle" hidden>
+            <h2 class="pane-heading">
+              <button type="button" id="protocols-toggle" class="pane-toggle" aria-expanded="true" aria-controls="protocol-list">Protocols</button>
+            </h2>
+            <ul id="protocol-list" class="doc-list"></ul>
+          </section>
           <section id="linked" class="linked" aria-labelledby="linked-toggle" hidden>
             <h2 class="pane-heading">
               <button type="button" id="linked-toggle" class="pane-toggle" aria-expanded="true" aria-controls="linked-list">Linked Entries</button>

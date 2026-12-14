@@ -12,8 +12,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-from catalog import Catalog
+from catalog import AGENT_KINDS, Catalog, SEARCH_HITS, folding, iso_time, kind_name, shown
 from explorer import Explorer
+from mirror import build_mirror
 from records import PROJECT_ID, fetch_record, store_record
 from workspace import WorkspaceFiles, create_workspace, image_type, setup_workspace
 
@@ -156,6 +157,109 @@ def make_handler(app, allowed_hosts):
     return Handler
 
 
+def freshness(config, config_path, *, local=False):
+    """Return status lines without confusing a failed check with a current copy."""
+    if "refresh_status" not in config:
+        return []
+    try:
+        status = json.loads((config_path.parent / config["refresh_status"]).read_text(encoding="utf-8"))
+        if not isinstance(status, dict) or status.get("schema") != 1 or status.get("result") not in (
+                "current", "refreshed", "login_expired", "error"):
+            raise ValueError("Invalid refresh status")
+        current = status.get("current_as_of")
+        checked = iso_time(status.get("checked_at"), local=local)
+        if checked == "unknown" or (current is not None and iso_time(current) == "unknown"):
+            raise ValueError("Invalid refresh time")
+    except FileNotFoundError:
+        return ["Checked against Benchling: never"]
+    except (OSError, ValueError, TypeError):
+        return ["Checked against Benchling: never", "Last check failed (error) at unknown"]
+    lines = ["Checked against Benchling: " + (iso_time(current, local=local) if current else "never")]
+    note = status.get("scope_note")
+    if isinstance(note, str) and note:
+        note = note.replace("\r", " ").replace("\n", " ").replace("\t", " ")[:120]
+        lines[0] += f" ({note})"
+    if status["result"] not in ("current", "refreshed"):
+        lines.append(f'Last check failed ({status["result"]}) at {checked}')
+    return lines
+
+
+def result_row(item, port):
+    """Stable CLI metadata: saved is Benchling's modification time."""
+    return {"id": item["id"], "title": item["title"],
+            "kind": kind_name(item["kind"]),
+            "saved": iso_time(item["updated"]),
+            "link": f'http://127.0.0.1:{port}/#doc/{item["id"]}'}
+
+
+def find_records(catalog, args):
+    query = folding(shown(" ".join(args.query)))[0]
+    terms = query.split()
+    rows = [result_row(item, args.port) for item in catalog.index()
+            if (not args.kind or kind_name(item["kind"]) == args.kind)
+            and (query == folding(item["id"])[0]
+                 or all(term in folding(shown(item["title"]))[0] for term in terms))]
+    if args.json:
+        print(json.dumps(rows, ensure_ascii=False))
+    else:
+        for row in rows:
+            print(shown(row["title"]), row["link"], sep="\t")
+    return 0 if rows else 1
+
+
+def read_record(catalog, args, config):
+    try:
+        document = catalog.document(args.record_id)
+    except FileNotFoundError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(document["title"], document["url"], sep="\n")
+    print("Saved in Benchling: " + iso_time(document["updated"], local=True))
+    for line in freshness(config, args.config, local=True):
+        print(line)
+    sections = [section for section in document["sections"]
+                if args.section is None or folding(shown(args.section))[0] in folding(shown(section["title"]))[0]]
+    if args.section is not None and not sections:
+        titles = "; ".join(shown(section["title"]) for section in document["sections"])
+        print(f"No section title contains '{shown(args.section)}'. Sections: {titles}", file=sys.stderr)
+        return 1
+    for section in sections:
+        print("\n" + section["title"], *section["lines"], sep="\n")
+    return 0
+
+
+def search_records(catalog, args, config):
+    try:
+        result = catalog.search(" ".join(args.words), kind=args.kind,
+                                limit=args.limit, details=True)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    rows = [dict(result_row(hit, args.port), lines=hit["lines"][:args.lines],
+                 more_lines=max(0, len(hit["lines"]) - args.lines)) for hit in result["hits"]]
+    if result["truncated"]:
+        print(f'Showing {len(rows)} of {result["total"]} records; raise --limit', file=sys.stderr)
+    for line in freshness(config, args.config, local=not args.json):
+        print(line, file=sys.stderr if args.json else sys.stdout)
+    if args.json:
+        print(json.dumps(rows, ensure_ascii=False))
+    else:
+        for row in rows:
+            print(shown(row["title"]), row["link"], sep="\t")
+            for line in row["lines"]:
+                print(f'  {shown(line["section"])}: {line["text"]}')
+            if row["more_lines"]:
+                print(f'  ({row["more_lines"]} more lines; read {row["id"]})')
+    return 0 if rows else 1
+
+
+def positive_limit(value):
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("value must be positive")
+    return number
+
+
 def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=HERE / "desk.json")
@@ -175,10 +279,29 @@ def main(arguments=None):
         load.add_argument("source", help="JSON file path" if command == "import" else "Full Benchling record URL")
         load.add_argument("--replace", action="store_true", help="Refresh a changed local copy of this record")
     find = tasks.add_parser("find", help="Find local project documents by title or ID")
-    find.add_argument("query")
+    find.add_argument("query", nargs="*", help="Title words in any order, or a record ID")
+    find.add_argument("--kind", choices=AGENT_KINDS)
+    find.add_argument("--json", action="store_true")
     read = tasks.add_parser("read", help="Print the saved document for a Paseo terminal or chat")
     read.add_argument("record_id")
+    read.add_argument("--section", help="Print sections whose title contains this text")
+    read.epilog = ("Saved in Benchling is the record's saved modification time. Checked against Benchling "
+                   "is the last successful comparison of all local copies. Text times use the local zone to the minute; "
+                   "JSON times keep the stored offset to the second. Times are ISO 8601 with offset; "
+                   "legacy times without an offset are treated as UTC.")
+    find.epilog = ("Prints one title and reader link per record. JSON saved is Benchling's modification "
+                   "time in ISO 8601 with its stored offset, to the second, or unknown when absent.")
+    search = tasks.add_parser("search", help="Search every saved record's title and text", epilog=read.epilog)
+    search.add_argument("words", nargs="+")
+    search.add_argument("--kind", choices=AGENT_KINDS)
+    search.add_argument("--limit", type=positive_limit, default=SEARCH_HITS)
+    search.add_argument("--json", action="store_true")
+    search.add_argument("--lines", type=positive_limit, default=10, help="Maximum matching lines per record (default: 10)")
+    mirror = tasks.add_parser("mirror", help="Write a private plain-text copy of active records")
+    mirror.add_argument("--out", type=Path, help="Override the configured mirror directory")
     args = parser.parse_args(arguments)
+    if args.command == "find" and not args.kind and not " ".join(args.query).strip():
+        parser.error("find requires a query or --kind")
     if args.command == "init":
         try:
             directory = create_workspace(HERE, args.directory, args.project, args.project_id)
@@ -215,23 +338,25 @@ def main(arguments=None):
         return 0
     catalog = Catalog(args.config.parent / config["snapshots"], config["project_id"],
                       calculator_protocols=config.get("calculator_protocols", ()))
-    if args.command == "read":
+    if args.command == "mirror":
+        if args.out is None and "mirror" not in config:
+            print("Mirror failed: set --out or the mirror config key.", file=sys.stderr)
+            return 2
+        configured = config["mirror"] if args.out is None else args.out
         try:
-            document = catalog.document(args.record_id)
-        except FileNotFoundError as exc:
-            print(str(exc), file=sys.stderr)
-            return 1
-        print(document["title"], document["url"], sep="\n")
-        for section in document["sections"]:
-            print("\n" + section["title"], *section["lines"], sep="\n")
+            target = args.out if args.out is not None else args.config.parent / configured
+            summary = build_mirror(catalog, target, args.port)
+        except (KeyError, TypeError, ValueError, OSError) as exc:
+            print("Mirror failed: " + str(exc), file=sys.stderr)
+            return 2
+        print("{records} records, {written} written, {removed} removed, root {root}".format(**summary))
         return 0
+    if args.command == "read":
+        return read_record(catalog, args, config)
     if args.command == "find":
-        term = args.query.casefold()
-        results = [item for item in catalog.index()
-                   if term in item["title"].casefold() or term == item["id"].casefold()]
-        for item in results:
-            print(f'{item["title"]}\thttp://127.0.0.1:{args.port}/#doc/{item["id"]}')
-        return 0 if results else 1
+        return find_records(catalog, args)
+    if args.command == "search":
+        return search_records(catalog, args, config)
     hosts = {"127.0.0.1", "localhost"}
     if args.proxy_host:
         hosts.add(args.proxy_host.lower())

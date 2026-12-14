@@ -11,12 +11,13 @@ import unicodedata
 from bisect import bisect_right
 from collections import Counter
 from decimal import MAX_PREC, ROUND_HALF_UP, Context, Decimal
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-KINDS = {"prt": "Protocol", "etr": "Note", "seq": "Sequence"}
+KINDS = {"prt": ("Protocol", "protocol"), "etr": ("Note", "entry"), "seq": ("Sequence", "sequence")}
+AGENT_KINDS = tuple(agent for _, agent in KINDS.values())
 RECORD_ID = re.compile(r"(prt|etr|seq)_[A-Za-z0-9]+")
 LIST_MARKERS = {"bullet": "• ", "checkbox-checked": "☑ ", "checkbox-unchecked": "☐ "}
 LINKED_ID = re.compile(r"(?:prt|etr|seq)_[A-Za-z0-9]+(?=-|$)")
@@ -31,6 +32,21 @@ SNIPPET_LEAD = 40  # text kept before a snippet's first match
 ELLIPSIS = "\u2026"
 SURROGATE = re.compile("[\ud800-\udfff]")  # escaped in JSON, a lone one cannot be sent as UTF-8
 NON_ASCII = re.compile(r"[^\x00-\x7f]")  # every ASCII character folds to one character
+
+
+def kind_name(kind):
+    """Translate the catalog header's display kind to its agent vocabulary."""
+    return next(agent for display, agent in KINDS.values() if display == kind)
+
+
+def iso_time(value, *, local=False):
+    """Format saved times to seconds, or local bench-readable times to minutes."""
+    try:
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        stamp = stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
+        return stamp.astimezone().isoformat(timespec="minutes") if local else stamp.isoformat(timespec="seconds")
+    except (ValueError, AttributeError, TypeError, OverflowError):
+        return "unknown"
 
 
 class ServerText(str):
@@ -544,9 +560,10 @@ class SearchText:
     once: it joins the words that occur equally often.
     """
 
-    __slots__ = ("title", "segments", "starts", "folded", "expansions", "words", "groups")
+    __slots__ = ("title", "segments", "starts", "folded", "expansions", "words", "groups", "section_titles")
 
-    def __init__(self, title, texts):
+    def __init__(self, title, texts, section_titles=()):
+        self.section_titles = section_titles
         self.title = folding(shown(title))[0]
         self.segments = [text for text in map(shown, texts) if text]
         folded, self.expansions = zip(*map(folding, self.segments)) if self.segments else ((), ())
@@ -615,6 +632,11 @@ class SearchText:
             out.append(self.parts(*window[:4]))
         return out
 
+    def matching_lines(self, terms):
+        """Return matching searchable segments once each, with their section titles."""
+        segments = dict.fromkeys(bisect_right(self.starts, start) - 1 for start, _ in self.matches(terms))
+        return [{"section": self.section_titles[i], "text": self.segments[i]} for i in segments]
+
     def original(self, segment, at):
         """Map folded position `at` of `segment` to the character it came from."""
         if self.expansions[segment] is None:
@@ -663,7 +685,10 @@ def record_parts(raw, name):
         sections = sections_for(raw)
         targets = frozenset(link["record"] for section in sections for block in section["blocks"]
                             for link in block.get("links", ()) if "record" in link) - {raw["id"]}
-        text = SearchText(raw["name"], block_texts(sections))
+        labelled = [(shown(line), section["title"]) for section in sections
+                    for line in block_texts([section]) if shown(line)]
+        text = SearchText(raw["name"], [line for line, _ in labelled],
+                          [title for _, title in labelled])
     except (ValueError, AttributeError, KeyError, TypeError, IndexError) as exc:
         logging.warning("Leaving out %s of unreadable local snapshot %s (%s)",
                         "links and text" if sections is None else "text", name, type(exc).__name__)
@@ -721,7 +746,7 @@ class Catalog:
                 if raw.get("id") != path.stem or folders is None or raw.get("archiveRecord"):
                     records[path.stem] = (stamp, None, None, frozenset(), None)
                     continue
-                header = {"id": path.stem, "title": raw["name"], "kind": KINDS[match[1]],
+                header = {"id": path.stem, "title": raw["name"], "kind": KINDS[match[1]][0],
                           "folders": folders, "updated": raw.get("modified_at") or "",
                           "saved": datetime.fromtimestamp(stat.st_mtime).date().isoformat(),  # the server's local date
                           "url": source_url(raw.get("editURL"))}
@@ -753,23 +778,30 @@ class Catalog:
             return dict(header, sections=sections_for(raw, record_id in self.calculator_protocols),
                         linkedFrom=self._incoming.get(record_id, []))
 
-    def search(self, query):
+    def search(self, query, *, kind=None, limit=SEARCH_HITS, details=False):
         """Answer `GET /api/search?q=` with the records holding every term of `query`.
 
         Title matches come first, then more matches, then title and id. ValueError
-        when the query is empty, too long or has too many terms.
+        when the query is empty, too long or has too many terms. Optional CLI
+        arguments filter kind before the limit and include saved time and labelled lines.
         """
+        if kind is not None and kind not in AGENT_KINDS:
+            raise ValueError("Unknown record kind; choose entry, protocol or sequence.")
         text, terms = search_terms(query)
         with self._lock:
             self._scan(False)
             found = []
             for _, header, _, _, record in self._records.values():
-                if header and all(record.holds(term) for term in terms):
+                if (header and (kind is None or kind_name(header["kind"]) == kind)
+                        and all(record.holds(term) for term in terms)):
                     matches = sum(record.count(term) for term in terms)
                     found.append((not all(term in record.title for term in terms), -matches,
                                   header["title"].casefold(), header["id"], header, record))
         found.sort(key=lambda item: item[:4])
         hits = [{"id": header["id"], "title": header["title"], "kind": header["kind"], "titleMatch": not title_miss,
                  "matches": -matches, "snippets": record.snippets(terms)}
-                for title_miss, matches, _, _, header, record in found[:SEARCH_HITS]]
+                for title_miss, matches, _, _, header, record in found[:limit]]
+        if details:
+            for hit, (_, _, _, _, header, record) in zip(hits, found):
+                hit.update(updated=header["updated"], lines=record.matching_lines(terms))
         return {"query": text, "hits": hits, "total": len(found), "truncated": len(found) > len(hits)}

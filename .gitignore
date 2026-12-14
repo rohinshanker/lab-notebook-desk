@@ -23,3 +23,4 @@ node_modules/
 /etr_*.json
 /prt_*.json
 /seq_*.json
+/benchling-text/

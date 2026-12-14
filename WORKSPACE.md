@@ -8,6 +8,8 @@ From a fresh clone, run `python3 desk.py setup --project "My notebook"`. For Ben
 | `python3 desk.py --port 8875 serve` | Run a second desk on the same machine |
 | `python3 desk.py find "meeting"` | Find a saved document by title or ID |
 | `python3 desk.py read etr_ID` | Print that saved record in the local terminal |
+| `python3 desk.py search words --limit 10 --lines 5` | Search all saved record text with bounded matching lines |
+| `python3 desk.py mirror` | Build the configured private plain-text mirror; use `--out DIR` to override |
 | `python3 desk.py import .private/record.json` | Validate and import one native Benchling record |
 | `python3 desk.py pull "RECORD_URL"` | Read one record through the member's authenticated Playwright session |
 | `python3 desk.py init ../my-other-desk --project "Second desk"` | Create a separate, empty workspace with its own identity |

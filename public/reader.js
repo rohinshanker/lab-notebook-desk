@@ -32,13 +32,15 @@
 //       feeds the calculator, unless `calculator` is false.
 //   Sections without valid blocks render each line as plain text.
 //   Header = Document metadata without sections. `documents` are the featured
-//   library entries; the optional `index` lists every record for title search.
+//   library entries; the optional `index` lists every record, sorted by title,
+//   for title search and the Protocols group (headers of kind "Protocol").
 // A library entry without `sections` is a summary; its body is fetched on open.
 // Documents list their links in both directions under "Linked Entries" in the
 // sidebar; the Save export leaves that panel out, like the library.
 //
 // Routes: #doc/<encoded id> shows a document, #files opens the Explorer page,
-// an empty hash shows the first library document.
+// #protocols shows the Protocols group with no record open, and an empty hash
+// shows the first library document.
 //
 // All supplied wording is rendered through textContent; nothing from the
 // data is parsed as HTML.
@@ -73,6 +75,8 @@ import { workspaceStorageKey } from "./workspace-storage.js";
 export const STORAGE_PREFIX = workspaceStorageKey("notebook-reader:");
 export const LINKED_COLLAPSED_KEY = `${STORAGE_PREFIX}linked-collapsed`;
 export const OUTLINE_COLLAPSED_KEY = `${STORAGE_PREFIX}outline-collapsed`;
+export const PROTOCOLS_COLLAPSED_KEY = `${STORAGE_PREFIX}protocols-collapsed`;
+export const PROTOCOLS_HASH = "#protocols";
 export const WALLPAPER_URL = "assets/wallpaper/background-2200.jpg";
 
 // ---------------------------------------------------------------- units
@@ -580,11 +584,12 @@ export function formatTimestamp(value) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** Parses location.hash into {type: "home" | "files" | "doc" | "unknown", id?}. */
+/** Parses location.hash into {type: "home" | "files" | "protocols" | "doc" | "unknown", id?}. */
 export function parseRoute(hash) {
   const value = (hash || "").replace(/^#/, "");
   if (value === "") return { type: "home" };
   if (value === "files") return { type: "files" };
+  if (`#${value}` === PROTOCOLS_HASH) return { type: "protocols" };
   if (value.startsWith("doc/") && value.length > 4) {
     try {
       return { type: "doc", id: decodeURIComponent(value.slice(4)) };
@@ -833,24 +838,37 @@ export function linkedEntries(doc, saved) {
   return [...entries.values()].sort((a, b) => b.saved - a.saved || byTitle(a, b));
 }
 
-/** Reads whether Linked Entries is collapsed on this device; unavailable storage reads as expanded. */
-export function readLinkedCollapsed(storage) {
+/** Reads whether the sidebar group stored under `key` is collapsed on this device; unavailable storage reads as expanded. */
+export function readCollapsed(storage, key) {
   try {
-    return storage.getItem(LINKED_COLLAPSED_KEY) === "true";
+    return storage.getItem(key) === "true";
   } catch {
     return false;
   }
 }
 
-/** Remembers the Linked Entries state; returns false when storage is unavailable. */
-export function writeLinkedCollapsed(storage, collapsed) {
+/** Remembers a sidebar group's state under `key`; returns false when storage is unavailable. */
+export function writeCollapsed(storage, key, collapsed) {
   try {
-    if (collapsed) storage.setItem(LINKED_COLLAPSED_KEY, "true");
-    else storage.removeItem(LINKED_COLLAPSED_KEY);
+    if (collapsed) storage.setItem(key, "true");
+    else storage.removeItem(key);
     return true;
   } catch {
     return false;
   }
+}
+
+// ------------------------------------------------------------- protocols
+
+/** The index's protocols, in the index's title order. */
+export function protocolHeaders(index) {
+  return index.filter((header) => header.kind === "Protocol");
+}
+
+/** What the document pane says while the Protocols group is shown. */
+export function protocolsDetail(libraryState, count) {
+  if (libraryState !== "loaded") return "The library has not loaded, so the protocols cannot be listed.";
+  return count ? "Choose a protocol from the Protocols list." : "No active protocols are saved.";
 }
 
 // --------------------------------------------------------------- outline
@@ -888,26 +906,6 @@ export function currentOutlineIndex(tops, line) {
     else high = mid - 1;
   }
   return low;
-}
-
-/** Reads whether the Outline is collapsed on this device; unavailable storage reads as expanded. */
-export function readOutlineCollapsed(storage) {
-  try {
-    return storage.getItem(OUTLINE_COLLAPSED_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-/** Remembers the Outline state; returns false when storage is unavailable. */
-export function writeOutlineCollapsed(storage, collapsed) {
-  try {
-    if (collapsed) storage.setItem(OUTLINE_COLLAPSED_KEY, "true");
-    else storage.removeItem(OUTLINE_COLLAPSED_KEY);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** "Updated <time> · Saved <date>" for whichever fields are present. */
@@ -1454,6 +1452,9 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     back: $("back"),
     libraryToggle: $("library-toggle"),
     library: $("library"),
+    protocols: $("protocol-group"),
+    protocolsToggle: $("protocols-toggle"),
+    protocolList: $("protocol-list"),
     linked: $("linked"),
     linkedToggle: $("linked-toggle"),
     linkedList: $("linked-list"),
@@ -1481,6 +1482,7 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
   const state = {
     library: [],
     headers: [],
+    protocols: [], // the index's protocol headers, by title
     cache: new Map(),
     current: null,
     progress: { checked: [], place: null },
@@ -1520,6 +1522,7 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
       const { documents, index } = normalizeLibrary(await fetchJson(API.library));
       state.library = documents;
       state.headers = [...documents.map((doc) => ({ ...doc, sections: null })), ...index];
+      state.protocols = protocolHeaders(index);
       for (const doc of state.library) if (doc.sections) state.cache.set(doc.id, doc);
       state.libraryState = "loaded";
       ui.libraryMessage.hidden = state.library.length > 0;
@@ -1527,6 +1530,7 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     } catch (error) {
       state.library = [];
       state.headers = [];
+      state.protocols = [];
       state.libraryState = "failed";
       ui.libraryMessage.replaceChildren(
         `Could not load the library. ${error.message} `,
@@ -1575,6 +1579,10 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
       showNotFound(location.hash);
       return;
     }
+    if (r.type === "protocols") {
+      showProtocols();
+      return;
+    }
     showMessage("Loading…", "", true);
     try {
       const doc = await getDocument(r.id, signal);
@@ -1612,31 +1620,61 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
 
   // ---- library + search
 
-  function renderLibrary() {
-    ui.docList.replaceChildren(
-      ...state.library.map((doc) => {
-        const meta = [doc.kind, doc.saved && `saved ${doc.saved}`].filter(Boolean).join(" · ");
-        return el(
-          "li",
-          {},
-          el(
-            "a",
-            {
-              href: docHash(doc.id),
-              className: "doc-link",
-              "aria-current": state.current?.id === doc.id ? "page" : "false",
-            },
-            iconImage(document, { name: doc.title, kind: doc.kind, type: "document" }, { className: "icon" }),
-            el("span", { className: "doc-link-text" }, el("span", { className: "doc-link-title", text: doc.title }), el("span", { className: "doc-link-meta", text: meta })),
-          ),
-        );
-      }),
+  /** A library row; `withMeta` adds the kind and saved date under the title. */
+  function libraryRow(doc, withMeta) {
+    const meta = [doc.kind, doc.saved && `saved ${doc.saved}`].filter(Boolean).join(" · ");
+    return el(
+      "li",
+      {},
+      el(
+        "a",
+        {
+          href: docHash(doc.id),
+          className: "doc-link",
+          "aria-current": state.current?.id === doc.id ? "page" : "false",
+        },
+        iconImage(document, { name: doc.title, kind: doc.kind, type: "document" }, { className: "icon" }),
+        el("span", { className: "doc-link-text" }, el("span", { className: "doc-link-title", text: doc.title }), withMeta ? el("span", { className: "doc-link-meta", text: meta }) : null),
+      ),
     );
+  }
+
+  function renderLibrary() {
+    ui.docList.replaceChildren(...state.library.map((doc) => libraryRow(doc, true)));
+    ui.protocolsToggle.textContent = `Protocols (${state.protocols.length})`;
+    ui.protocolList.replaceChildren(
+      ...(state.protocols.length ? state.protocols.map((doc) => libraryRow(doc, false)) : [el("li", { className: "linked-empty", text: "No saved protocols." })]),
+    );
+    showProtocolGroup();
+  }
+
+  /** The Protocols group shows once the library has loaded, and gives way to search results. */
+  function showProtocolGroup() {
+    ui.protocols.hidden = state.libraryState !== "loaded" || !ui.results.hidden;
+  }
+
+  /** The #protocols route: no record open, the group expanded and in reach, the phone drawer open. */
+  function showProtocols() {
+    if (state.query) {
+      ui.search.value = "";
+      onSearch();
+    }
+    showMessage("Protocols", protocolsDetail(state.libraryState, state.protocols.length));
+    setProtocolsCollapsed(false);
+    writeCollapsed(storage, PROTOCOLS_COLLAPSED_KEY, false);
+    ui.library.scrollTop = 0;
+    openLibraryDrawer(true);
+  }
+
+  function setProtocolsCollapsed(collapsed) {
+    ui.protocolsToggle.setAttribute("aria-expanded", String(!collapsed));
+    ui.protocolList.hidden = collapsed;
   }
 
   function renderResults() {
     const q = state.query.trim();
     ui.results.hidden = q.length < 2;
+    showProtocolGroup();
     if (ui.results.hidden) return;
     const answer = state.found?.query === q ? state.found : null;
     if (answer?.action === "show") renderServerResults(answer.results);
@@ -2100,7 +2138,7 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
   function openLibraryDrawer(focus) {
     ui.reader.classList.add("library-open");
     ui.libraryToggle.setAttribute("aria-expanded", "true");
-    if (focus) ui.library.querySelector("a, button")?.focus();
+    if (focus) [...ui.library.querySelectorAll("a, button")].find((node) => node.getClientRects().length)?.focus();
   }
 
   function closeLibraryDrawer() {
@@ -2185,17 +2223,23 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
     state.calculator = bindCalculator(root, { onTab: () => !ui.units.hidden && revealOpener(state.unitsOpener) });
     ui.unitsToggle.addEventListener("click", () => (ui.units.hidden ? openUnits(ui.unitsToggle) : closeUnits()));
     ui.unitsClose.addEventListener("click", closeUnits);
-    setLinkedCollapsed(readLinkedCollapsed(storage));
+    setProtocolsCollapsed(readCollapsed(storage, PROTOCOLS_COLLAPSED_KEY));
+    ui.protocolsToggle.addEventListener("click", () => {
+      const collapsed = ui.protocolsToggle.getAttribute("aria-expanded") === "true";
+      setProtocolsCollapsed(collapsed);
+      writeCollapsed(storage, PROTOCOLS_COLLAPSED_KEY, collapsed);
+    });
+    setLinkedCollapsed(readCollapsed(storage, LINKED_COLLAPSED_KEY));
     ui.linkedToggle.addEventListener("click", () => {
       const collapsed = ui.linkedToggle.getAttribute("aria-expanded") === "true";
       setLinkedCollapsed(collapsed);
-      writeLinkedCollapsed(storage, collapsed);
+      writeCollapsed(storage, LINKED_COLLAPSED_KEY, collapsed);
     });
-    setOutlineCollapsed(readOutlineCollapsed(storage));
+    setOutlineCollapsed(readCollapsed(storage, OUTLINE_COLLAPSED_KEY));
     ui.outlineToggle.addEventListener("click", () => {
       const collapsed = ui.outlineToggle.getAttribute("aria-expanded") === "true";
       setOutlineCollapsed(collapsed);
-      writeOutlineCollapsed(storage, collapsed);
+      writeCollapsed(storage, OUTLINE_COLLAPSED_KEY, collapsed);
       markOutline();
     });
     let marking = false;
@@ -2238,6 +2282,6 @@ export function createReader(root = document, { fetchImpl = fetch.bind(globalThi
 
 if (typeof document !== "undefined" && document.getElementById("reader")) {
   const reader = createReader();
-  globalThis.notebookReader = reader;
+  globalThis.notebookReader = reader; // The desk shell calls route() when its Protocols link reopens this tab.
   reader.start();
 }

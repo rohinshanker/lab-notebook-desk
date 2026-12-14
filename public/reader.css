@@ -85,9 +85,16 @@ body {
   margin-top: 12px;
 }
 
-/* Linked Entries: a collapsible group above the Library list. */
+/* Protocols, pinned first, and Linked Entries: collapsible groups above the Library list. */
+.protocols,
 .linked {
   margin-bottom: 12px;
+}
+
+/* Every active protocol; a long list scrolls inside the group. */
+.protocols .doc-list {
+  max-height: 30vh;
+  overflow-y: auto;
 }
 
 /* A long list scrolls inside the group, so the Library and search results stay in reach. */
@@ -841,6 +848,11 @@ mark {
   .back,
   .outline-link {
     min-height: 32px;
+  }
+
+  .protocols .doc-link {
+    min-height: 32px;
+    align-items: center;
   }
 
   .pane-toggle,

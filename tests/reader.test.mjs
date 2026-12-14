@@ -4,7 +4,7 @@ import test from "node:test";
 import {
   benchlingUrl, buildOfflineHtml, CALCULATOR_HTML, commaReading, conversion, dilutionFieldProblems, familyLabel, FORMULA_ERROR, formatNumber, layoutSection, linkedEntries,
   normalizeDocument,
-  parseDecimal, readableUnit, readAmount, readLinkedCollapsed, savedRecords, scaleLabel, searchDocuments, stockDilution, UNIT_GROUPS, writeLinkedCollapsed,
+  LINKED_COLLAPSED_KEY, parseDecimal, readableUnit, readAmount, readCollapsed, savedRecords, scaleLabel, searchDocuments, stockDilution, UNIT_GROUPS, writeCollapsed,
 } from "../public/reader.js";
 import * as R from "../public/reader.js";
 import { evaluateGrid } from "../public/sheet.js";
@@ -44,8 +44,8 @@ test("linked entries list tenant links and incoming records once each", () => {
   ]);
   const store = new Map();
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
-  writeLinkedCollapsed(storage, true);
-  assert.equal(readLinkedCollapsed(storage), true);
+  writeCollapsed(storage, LINKED_COLLAPSED_KEY, true);
+  assert.equal(readCollapsed(storage, LINKED_COLLAPSED_KEY), true);
 });
 
 test("record links count as saved until a loaded library rules them out", () => {
@@ -310,18 +310,45 @@ test("currentOutlineIndex picks the last section that starts at or above the rea
   assert.equal(R.currentOutlineIndex([5], 48), 0);
 });
 
-test("the Outline's collapse state round-trips and survives broken storage", () => {
+test("each sidebar group's collapse state round-trips under its own key and survives broken storage", () => {
   const store = new Map();
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
-  assert.equal(R.readOutlineCollapsed(storage), false);
-  assert.equal(R.writeOutlineCollapsed(storage, true), true);
-  assert.deepEqual([...store.keys()], [R.OUTLINE_COLLAPSED_KEY]);
-  assert.equal(R.readOutlineCollapsed(storage), true);
-  R.writeOutlineCollapsed(storage, false);
-  assert.equal(store.size, 0, "expanded is the default and stores nothing");
-  const broken = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); } };
-  assert.equal(R.readOutlineCollapsed(broken), false);
-  assert.equal(R.writeOutlineCollapsed(broken, true), false);
+  const keys = [R.PROTOCOLS_COLLAPSED_KEY, R.LINKED_COLLAPSED_KEY, R.OUTLINE_COLLAPSED_KEY];
+  assert.equal(new Set(keys).size, 3);
+  for (const key of keys) {
+    assert.equal(R.readCollapsed(storage, key), false);
+    assert.equal(R.writeCollapsed(storage, key, true), true);
+    assert.deepEqual([...store.keys()], [key]);
+    assert.equal(R.readCollapsed(storage, key), true);
+    R.writeCollapsed(storage, key, false);
+    assert.equal(store.size, 0, "expanded is the default and stores nothing");
+  }
+  const broken = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); }, removeItem() { throw new Error("denied"); } };
+  assert.equal(R.readCollapsed(broken, R.PROTOCOLS_COLLAPSED_KEY), false);
+  assert.equal(R.writeCollapsed(broken, R.PROTOCOLS_COLLAPSED_KEY, true), false);
+  assert.equal(R.writeCollapsed(broken, R.PROTOCOLS_COLLAPSED_KEY, false), false);
+});
+
+test("the Protocols group lists the index's protocols in its title order", () => {
+  const index = [
+    { id: "prt_B", title: "alpha", kind: "Protocol" },
+    { id: "etr_A", title: "Beta", kind: "Note" },
+    { id: "prt_A", title: "Gamma", kind: "Protocol" },
+    { id: "seq_A", title: "Zeta", kind: "Sequence" },
+    { id: "prt_C", title: "zeta", kind: "protocol" },
+  ];
+  assert.deepEqual(R.protocolHeaders(index).map((h) => h.id), ["prt_B", "prt_A"], "kept in order; the kind must match exactly");
+  assert.deepEqual(R.protocolHeaders([]), []);
+});
+
+test("the #protocols route names the group and its document pane text fits the library state", () => {
+  assert.deepEqual(R.parseRoute(R.PROTOCOLS_HASH), { type: "protocols" });
+  assert.deepEqual(R.parseRoute("#protocols/x"), { type: "unknown" });
+  assert.deepEqual(R.parseRoute("#Protocols"), { type: "unknown" });
+  assert.equal(R.protocolsDetail("loaded", 3), "Choose a protocol from the Protocols list.");
+  assert.equal(R.protocolsDetail("loaded", 0), "No active protocols are saved.");
+  assert.equal(R.protocolsDetail("failed", 0), "The library has not loaded, so the protocols cannot be listed.");
+  assert.equal(R.protocolsDetail("pending", 0), R.protocolsDetail("failed", 0));
 });
 
 test("server search answers are validated, and only a 200 that follows the contract is shown", () => {

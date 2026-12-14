@@ -2,7 +2,8 @@
 // workspace holds the invented records "Bench diary" (etr_DemoLog, three dated
 // days with headings), "Assay protocol" (prt_DemoAssay, linking to the diary)
 // and "Supply inventory" (etr_Demo, one day). `part` names the checks of this
-// run-code call: "calculator", "solution", "back", "outline" or "search".
+// run-code call: "calculator", "solution", "back", "outline", "search",
+// "protocols" or "linked".
 async (driver, base, part) => {
   const errors = [];
   const SEARCH_PAUSE_MS = 250; // the reader's SEARCH_DELAY_MS
@@ -22,6 +23,18 @@ async (driver, base, part) => {
     await page.goto(base + "/reader.html" + hash);
     await page.locator("#doc[aria-busy=false]").waitFor();
   };
+  /** Whether the element `selector` lies wholly inside the reader sidebar. */
+  const inPane = (view, selector) => view.evaluate(s => {
+    const pane = document.getElementById("library").getBoundingClientRect();
+    const box = document.querySelector(s).getBoundingClientRect();
+    return box.height > 0 && box.top >= pane.top && box.bottom <= pane.bottom;
+  }, selector);
+  /** Whether `row` lies wholly inside the list `list` scrolls it within, to a pixel. */
+  const insideList = (view, list, row) => view.evaluate(([l, r]) => {
+    const box = document.querySelector(r).getBoundingClientRect();
+    const bounds = document.querySelector(l).getBoundingClientRect();
+    return box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1;
+  }, [list, row]);
   const showing = (view, title) => view.locator("#doc-title", {hasText: title}).waitFor();
   const selection = (view, id) => view.locator("#" + id).evaluate(n => [n.selectionStart, n.selectionEnd, n.value.length]);
 
@@ -292,6 +305,96 @@ async (driver, base, part) => {
       await page.waitForTimeout(SEARCH_PAUSE_MS * 3);
       expect(asked, [], "after a 404 the page asks no more");
       await context.close();
+    } else if (part === "linked") {
+      // Thirty invented incoming links scroll inside Linked Entries' 40vh cap.
+      const linkedFrom = Array.from({length: 30}, (_, i) => ({id: `etr_Many${i}`, title: `Invented source ${String(i).padStart(2, "0")}`, kind: "Note"}));
+      const {context, page} = await open();
+      await page.route("**/api/document?id=etr_Demo", async route => {
+        const body = await (await route.fetch()).json();
+        await route.fulfill({json: {...body, linkedFrom}});
+      });
+      await reader(page, "#doc/etr_Demo");
+      expect(await page.locator("#linked-toggle").innerText(), "Linked Entries (30)", "thirty incoming links");
+      expect(await page.locator("#linked-list").evaluate(n => [n.scrollHeight > n.clientHeight, n.clientHeight <= innerHeight * 0.4 + 1]),
+        [true, true], "a long list scrolls inside its 40vh cap");
+      expect(await inPane(page, "#library > .pane-heading"), true, "the Library heading stays in view");
+      await page.locator("#linked-list a").last().focus();
+      expect([await inPane(page, "#linked-list li:last-child a"), await insideList(page, "#linked-list", "#linked-list li:last-child a")],
+        [true, true], "keyboard focus scrolls the row into the list");
+      await page.fill("#search", "bench diary");
+      expect(await inPane(page, "#result-list li"), true, "a search result stays in view");
+      await context.close();
+    } else if (part === "protocols") {
+      const {context, page} = await open();
+      await page.goto(base + "/#protocols");
+      const tab = page.frameLocator("iframe[src*=reader]");
+      await tab.locator("#protocol-list a").first().waitFor();
+      expect([await tab.locator("#protocols-toggle").innerText(), await tab.locator("#protocol-list li").allInnerTexts()],
+        ["Protocols (1)", ["Assay protocol"]], "every active protocol");
+      expect(new URL(page.url()).hash, "#protocols", "the desk keeps the shareable address");
+      // Reopening the link on its reused tab, left mid-search, shows the list afresh.
+      await tab.locator("#search").fill("bench diary");
+      await page.getByRole("tab", {name: "Explorer", exact: true}).click();
+      await page.evaluate(() => (location.hash = "#protocols"));
+      await tab.locator("#protocol-group:not([hidden])").waitFor();
+      expect([await page.locator("[role=tab]").count(), await tab.locator("#search").inputValue()], [3, ""], "the reused tab drops its search");
+      await tab.locator("#protocol-list a").click();
+      await showing(tab, "Assay protocol");
+      expect([new URL(page.url()).hash, await page.locator("[role=tab]").count()], ["#doc/prt_DemoAssay", 3], "a row opens in the same tab");
+      // Invented protocols added to, or every protocol removed from, the real library answer.
+      const extra = Array.from({length: 35}, (_, i) => ({id: `prt_Many${i}`, title: `Invented step list ${String(i).padStart(2, "0")}`, kind: "Protocol"}));
+      let reshape = index => [...index, ...extra];
+      await page.route("**/api/library", async route => {
+        const body = await (await route.fetch()).json();
+        await route.fulfill({json: {...body, index: reshape(body.index)}});
+      });
+      await reader(page, "#protocols");
+      expect([await page.locator("#doc .message h2").innerText(), await page.evaluate(() => document.activeElement.id)],
+        ["Protocols", "protocols-toggle"], "#protocols opens no record and focuses the group");
+      expect(await page.locator("#protocol-list li").count(), 36, "thirty-six protocols");
+      expect(await page.locator("#protocol-list").evaluate(n => [n.scrollHeight > n.clientHeight, n.clientHeight <= innerHeight * 0.3 + 1]),
+        [true, true], "a long list scrolls inside its 30vh cap");
+      await page.locator("#protocol-list a").last().focus();
+      expect(await insideList(page, "#protocol-list", "#protocol-list li:last-child a"), true, "keyboard focus scrolls the row into the list");
+      await page.fill("#search", "bench diary");
+      expect([await page.locator("#protocol-group").isHidden(), await inPane(page, "#result-list li")], [true, true], "search results take the group's place");
+      reshape = index => index.filter(header => header.kind !== "Protocol");
+      await page.goto("about:blank");
+      await reader(page, "#protocols");
+      expect([await page.locator("#protocol-list li").allInnerTexts(), await page.locator("#doc .message p").innerText()],
+        [["No saved protocols."], "No active protocols are saved."], "a library without protocols says so");
+      // A saved collapse holds on a cold load; the stable link expands the group.
+      const cold = async hash => {
+        await page.goto("about:blank");
+        await reader(page, hash);
+        return page.locator("#protocols-toggle").getAttribute("aria-expanded");
+      };
+      await page.locator("#protocols-toggle").click();
+      expect([await cold(""), await cold("#protocols")], ["false", "true"], "collapse holds; #protocols expands");
+      await context.close();
+      // A phone reaches a protocol in two taps from a cold load, and #protocols opens the drawer on the list.
+      const phone = await open({width: 375, height: 812, touch: true});
+      await reader(phone.page, "#doc/etr_DemoLog");
+      await phone.page.locator("#library-toggle").tap();
+      expect(await inPane(phone.page, "#protocol-list li:first-child a"), true, "the first protocol shows in the drawer");
+      await phone.page.locator("#protocol-list a").first().tap();
+      await showing(phone.page, "Assay protocol");
+      expect(await phone.page.locator("#library").isHidden(), true, "the drawer closes on a row");
+      await phone.page.goto("about:blank");
+      await reader(phone.page, "#protocols");
+      expect([await phone.page.locator("#library").isVisible(), await inPane(phone.page, "#protocol-list li:first-child a")], [true, true], "#protocols opens the drawer");
+      // In the desk, reopening the link on its reused tab reopens a drawer that was closed.
+      await phone.page.goto(base + "/#protocols");
+      const phoneTab = phone.page.frameLocator("iframe[src*=reader]");
+      await phoneTab.locator("#protocol-list a").first().waitFor();
+      await phoneTab.locator("#protocols-toggle").focus();
+      await phone.page.keyboard.press("Escape");
+      expect(await phoneTab.locator("#library").isHidden(), true, "the drawer is closed");
+      await phone.page.getByRole("tab", {name: "Explorer", exact: true}).tap();
+      await phone.page.evaluate(() => (location.hash = "#protocols"));
+      await phoneTab.locator("#library").waitFor();
+      expect(await phone.page.locator("iframe[src*=reader]").count(), 1, "the reader tab is reused");
+      await phone.context.close();
     } else {
       fail("Unknown reader check part: " + JSON.stringify(part));
     }
